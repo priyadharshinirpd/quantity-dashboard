@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Quantity Score Dashboard</title>
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', Arial, sans-serif; background: #fff0f5; }
+.header { background: #d63384; padding: 14px 30px; display: flex; justify-content: space-between; align-items: center; }
+.header h1 { color: #fff; font-size: 18px; font-weight: 600; }
+.header span { color: #ffcce0; font-size: 11px; }
+.header img { height: 24px; filter: brightness(0) invert(1); }
+.section { background: #fff; margin: 20px 30px; padding: 24px; border-radius: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+.section-title { font-size: 15px; font-weight: 600; margin-bottom: 14px; color: #1a1a1a; }
+.upload-area { border: none; border-radius: 8px; padding: 10px 14px; text-align: center; cursor: pointer; background: #f5f5f5; margin-bottom: 6px; transition: all 0.2s; font-size: 13px; }
+.upload-area a { color: #888; text-decoration: none; }
+.upload-area a:hover { color: #555; }
+.upload-area:hover { background: #eee; }
+.upload-area.uploaded { pointer-events: none; opacity: 0.6; cursor: default; }
+.kpi-row { display: flex; gap: 14px; margin: 14px 0; flex-wrap: wrap; justify-content: center; }
+.kpi { background: #fff; padding: 20px 24px; border-radius: 12px; border: none; width: 160px; height: 160px; text-align: center; transition: box-shadow 0.2s; box-shadow: 0 1px 6px rgba(0,0,0,0.06); display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.kpi:hover { box-shadow: 0 3px 12px rgba(0,0,0,0.1); }
+.kpi-title { font-size: 10px; color: #888; text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px; }
+.kpi-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+.btn { padding: 8px 16px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; color: white; font-size: 12px; transition: opacity 0.2s; }
+.btn:hover { opacity: 0.85; }
+.btn-purple { background: #d63384; }
+.btn-orange { background: #e91e8c; }
+.btn-blue { background: #d63384; }
+.info { background: #f8f9fa; padding: 12px 16px; border-radius: 10px; border: 1px solid #e0e0e0; margin: 10px 0; font-size: 13px; color: #555; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; border-radius: 8px; overflow: hidden; }
+th { background: #d63384; color: white; padding: 8px 10px; text-align: center; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; }
+td { padding: 6px 8px; text-align: center; border-bottom: 1px solid #f0f0f0; }
+tr:hover td { background: #f8f9fa; }
+.status { font-size: 11px; color: #888; margin: 3px 0; }
+.status.ok { color: #1a1a1a; font-weight: 600; }
+.charts { display: flex; gap: 15px; flex-wrap: wrap; }
+.chart { flex: 1; min-width: 280px; }
+.steps { font-size: 12px; color: #666; margin: 8px 0; line-height: 1.8; }
+.steps b { color: #1a1a1a; }
+
+/* Landing Page */
+.landing { min-height: 100vh; background: linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.7)), url('https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=1920&q=80') center/cover no-repeat; display: flex; flex-direction: column; position: relative; }
+.landing-overlay { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 40px; }
+.landing-header { position: absolute; top: 0; left: 0; right: 0; padding: 20px 30px; display: flex; justify-content: space-between; align-items: center; }
+.landing-header h1 { color: #fff; font-size: 16px; }
+.landing-title { color: #fff; font-size: 42px; font-weight: 700; text-align: center; margin-bottom: 8px; text-shadow: 2px 2px 8px rgba(0,0,0,0.5); letter-spacing: -0.5px; }
+.landing-subtitle { color: #ff80ab; font-size: 14px; text-align: center; margin-bottom: 50px; text-shadow: 1px 1px 4px rgba(0,0,0,0.5); font-weight: 500; }
+.nav-cards { display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; }
+.nav-card { background: rgba(255,255,255,0.1); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.2); border-radius: 16px; padding: 35px 45px; text-align: center; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s, background 0.2s; min-width: 220px; }
+.nav-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,0,0,0.3); background: rgba(255,255,255,0.18); }
+.nav-card .card-title { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+.nav-card .card-desc { font-size: 12px; color: rgba(255,255,255,0.7); }
+
+/* Page visibility */
+.page { display: none; }
+.page.active { display: block; }
+.back-btn { background: none; border: none; color: #fff; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 5px; font-weight: 500; opacity: 0.8; transition: opacity 0.2s; }
+.back-btn:hover { opacity: 1; color: #f0a500; }
+
+/* Inner pages background */
+.page-inner { min-height: 100vh; background: #fff0f5; }
+.page-inner .header { background: #fff; border-bottom: 1px solid #f0c0d0; }
+.page-inner .header h1 { color: #d63384; font-size: 18px; }
+.page-inner .header span { color: #d63384; }
+.page-inner .header img { filter: none; }
+.page-inner .back-btn { color: #d63384; }
+.page-inner .back-btn:hover { color: #a02060; }
+.page-inner .section { background: #fff; margin: 20px 30px; padding: 24px; border-radius: 16px; box-shadow: 0 2px 12px rgba(214,51,132,0.08); }
+
+/* Details/Summary styling */
+details { border-radius: 10px; overflow: hidden; }
+details summary { border-radius: 10px; }
+details[open] summary { border-radius: 10px 10px 0 0; }
+</style>
+</head>
+<body>
+
+<!-- LANDING PAGE -->
+<div class="page active" id="page-landing">
+    <div class="landing">
+        <div class="landing-header">
+            <div></div>
+            <img src="https://upload.wikimedia.org/wikipedia/commons/a/a9/Amazon_logo.svg" alt="Amazon" style="height:28px; filter: brightness(0) invert(1);">
+        </div>
+        <div class="landing-overlay">
+            <h1 class="landing-title">Quantity Dashboard</h1>
+            <p class="landing-subtitle">BLR8 | Shift-wise Live Tracking</p>
+            <div class="nav-cards">
+                <div class="nav-card" onclick="showPage('score')">
+                    <div class="card-title">Quantity Score Board</div>
+                    <div class="card-desc">Track buffer, VRIDs & stow progress</div>
+                </div>
+                <div class="nav-card" onclick="showPage('eligible')">
+                    <div class="card-title">Eligible Quantity Stowers</div>
+                    <div class="card-desc">FCLM employee permissions & levels</div>
+                </div>
+                <div class="nav-card" onclick="showPage('fpy')">
+                    <div class="card-title">FPY Comparison</div>
+                    <div class="card-desc">Qty vs Non-Qty stower defect analysis</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- SCORE PAGE -->
+<div class="page page-inner" id="page-score">
+    <div class="header">
+        <div style="display:flex; align-items:center; gap:15px;">
+            <button class="back-btn" onclick="showPage('landing')">←</button>
+            <div>
+                <h1>Quantity Score Board</h1>
+            </div>
+        </div>
+        <img src="https://upload.wikimedia.org/wikipedia/commons/a/a9/Amazon_logo.svg" alt="Amazon" style="height:24px; filter: brightness(0) invert(1);">
+    </div>
+    <div id="upload-panel" style="display:flex; justify-content:center; align-items:center; gap:16px; padding:16px 30px;">
+        <div class="upload-area" style="width:140px; height:140px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:2px dashed #bbb; background:#fff; font-size:12px;" ondrop="handleDrop(event,'trend')" ondragover="event.preventDefault()">
+            <a href="#" onclick="document.getElementById('trend-file').click();return false;" style="color:#555; font-weight:600;">Drop Trend CSV</a>
+            <input type="file" id="trend-file" accept=".csv" style="display:none" onchange="handleFile(this,'trend')">
+        </div>
+        <div class="upload-area" style="width:140px; height:140px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:2px dashed #bbb; background:#fff; font-size:12px;" ondrop="handleDrop(event,'aft')" ondragover="event.preventDefault()">
+            <a href="#" onclick="document.getElementById('aft-file').click();return false;" style="color:#555; font-weight:600;">Drop AFT CSV</a>
+            <input type="file" id="aft-file" accept=".csv" style="display:none" onchange="handleFile(this,'aft')">
+        </div>
+    </div>
+    <p class="status" id="trend-status" style="display:none;"></p>
+    <p class="status" id="aft-status" style="display:none;"></p>
+    <div id="score-results"></div>
+</div>
+
+<!-- ELIGIBLE PAGE -->
+<div class="page page-inner" id="page-eligible">
+    <div class="header" style="justify-content:center; text-align:center; position:relative;">
+        <button class="back-btn" onclick="showPage('landing')" style="position:absolute; left:15px;">← Back</button>
+        <h1>Eligible Quantity Stowers</h1>
+        <div style="position:absolute; right:15px; display:flex; align-items:center; gap:10px;">
+            <button class="btn btn-purple" onclick="showPage('fpy')" style="padding:6px 14px; font-size:11px;">FPY Comparison →</button>
+        </div>
+    </div>
+    <div class="section">
+        <div id="fclm-upload-panel" style="display:flex; justify-content:center; align-items:center; gap:16px; padding:40px 0;">
+            <div class="upload-area" style="width:140px; height:140px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:2px dashed #d63384; background:#fff; font-size:12px;" onclick="openFCLM()">
+                <a href="#" onclick="event.preventDefault(); openFCLM();" style="color:#d63384; font-weight:600;">Open FCLM</a>
+            </div>
+            <div class="upload-area" style="width:140px; height:140px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:2px dashed #d63384; background:#fff; font-size:12px;">
+                <a href="#" onclick="event.preventDefault(); loadFCLM();" style="color:#d63384; font-weight:600;">Load FCLM CSV</a>
+            </div>
+            <div class="upload-area" style="width:140px; height:140px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:2px dashed #4CAF50; background:#fff; font-size:12px;" onclick="openIMAQ()">
+                <a href="#" onclick="event.preventDefault(); openIMAQ();" style="color:#4CAF50; font-weight:600;">Open IMAQ</a>
+            </div>
+            <div class="upload-area" style="width:140px; height:140px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:2px dashed #4CAF50; background:#fff; font-size:12px;">
+                <a href="#" onclick="event.preventDefault(); loadIMAQ();" style="color:#4CAF50; font-weight:600;">Load IMAQ CSV</a>
+            </div>
+        </div>
+        <p class="status" id="fclm-status" style="text-align:center;"></p>
+        <p class="status" id="imaq-status" style="text-align:center;"></p>
+        <p class="status" id="shift-status" style="text-align:center;"></p>
+        <div id="eligible-results"></div>
+        <div id="imaq-results"></div>
+    </div>
+</div>
+
+<!-- FPY PAGE -->
+<div class="page page-inner" id="page-fpy">
+    <div class="header" style="justify-content:center; text-align:center; position:relative;">
+        <button class="back-btn" onclick="showPage('landing')" style="position:absolute; left:15px;">← Back</button>
+        <h1>FPY Qty vs Non-Qty Stowers</h1>
+    </div>
+    <div class="section">
+        <div id="fpy-upload-panel" style="display:flex; justify-content:center; align-items:center; gap:16px; padding:40px 0;">
+            <div class="upload-area" style="width:140px; height:140px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:2px dashed #d63384; background:#fff; font-size:12px;" onclick="openAtlas()">
+                <a href="#" onclick="event.preventDefault(); openAtlas();" style="color:#d63384; font-weight:600;">Open Atlas</a>
+            </div>
+            <div class="upload-area" style="width:140px; height:140px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:2px dashed #d63384; background:#fff; font-size:12px;">
+                <a href="#" onclick="event.preventDefault(); loadAtlas();" style="color:#d63384; font-weight:600;">Load Atlas CSV</a>
+            </div>
+            <div class="upload-area" style="width:140px; height:140px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:2px dashed #d63384; background:#fff; font-size:12px;">
+                <a href="#" onclick="event.preventDefault(); loadFCLM();" style="color:#d63384; font-weight:600;">Load FCLM CSV</a>
+            </div>
+        </div>
+        <p class="status" id="atlas-status" style="text-align:center;"></p>
+        <div id="fpy-results"></div>
+    </div>
+</div>
+
+<script>
+// ============ SFC TYPE MAP ============
+var SFC_TYPES = {
+    'AMD2': 'SPOCK', 'BLR4': 'IXD', 'BLR5': 'DRCC', 'BLR7': 'SPOCK',
+    'BOM5': 'SPOCK', 'CCX2': 'SPOCK', 'CJB1': 'SPOCK', 'DED3': 'IXD',
+    'DED5': 'IXD', 'FBLF': 'RT', 'FBLJ': 'RT', 'FCJD': 'RT',
+    'FMYA': 'RT', 'HKA2': 'RT', 'ISK3': 'IXD', 'PBLB': 'RT',
+    'PBLC': 'RT', 'PNQ3': 'SPOCK', 'SBLZ': 'RT', 'DEL5': 'SPOCK',
+    'DEL4': 'SPOCK', 'HYD8': 'SPOCK', 'HYD3': 'SPOCK', 'COX1': 'SPOCK'
+};
+function getSFCType(sfc) { return SFC_TYPES[sfc] || '-'; }
+
+// ============ PAGE NAVIGATION ============
+function showPage(page) {
+    if (page === 'landing') {
+        document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+        document.getElementById('page-landing').classList.add('active');
+    } else {
+        document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+        document.getElementById('page-' + page).classList.add('active');
+    }
+}
+
+// On load, check hash to show correct page
+(function() {
+    var hash = window.location.hash.replace('#', '');
+    if (hash === 'score' || hash === 'eligible' || hash === 'fpy') {
+        document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+        document.getElementById('page-' + hash).classList.add('active');
+    }
+})();
+// ============ FILE HANDLING ============
+function handleDrop(e, type) { e.preventDefault(); if(e.dataTransfer.files[0]) processCSV(e.dataTransfer.files[0], type); }
+function handleFile(input, type) { if(input.files[0]) processCSV(input.files[0], type); }
+
+function processCSV(file, type) {
+    var reader = new FileReader();
+    reader.onload = function(e) {
+        var rows = parseCSV(e.target.result);
+        if (type === 'trend') processTrend(rows, file.name);
+        else if (type === 'aft') processAFT(rows, file.name);
+        else if (type === 'atlas') processAtlas(rows, file.name);
+        else if (type === 'fclm') processFCLM(rows, file.name);
+        else if (type === 'imaq') processIMAQ(rows, file.name);
+        else if (type === 'shift') processShift(rows, file.name);
+    };
+    reader.readAsText(file);
+}
+
+function parseCSV(text) {
+    return text.split('\n').filter(r => r.trim()).map(r => {
+        var cols = [];
+        var inQuote = false, current = '';
+        for (var i = 0; i < r.length; i++) {
+            if (r[i] === '"') inQuote = !inQuote;
+            else if (r[i] === ',' && !inQuote) { cols.push(current.trim()); current = ''; }
+            else current += r[i];
+        }
+        cols.push(current.trim());
+        return cols;
+    });
+}
+
+// ============ FCLM ============
+function openFCLM() {
+    var url = 'https://fclm-portal.amazon.com/utilities/employeesByPermissions?warehouseId=BLR8&processIds=1002940&_processIds=1&permissionLevel=Beginner&employeeStatusActive=true&_employeeStatusActive=on&_employeeStatusTerminated=on&_employeeStatusLeaveOfAbsence=on&startHourIntraday1=0&startMinuteIntraday1=0&startHourIntraday2=0&startMinuteIntraday2=0&startHourIntraday3=0&startMinuteIntraday3=0&startHourIntraday4=0&startMinuteIntraday4=0';
+    window.open(url, '_blank');
+}
+
+function openAtlas() {
+    var today = new Date().toISOString().split('T')[0];
+    var url = 'https://atlas.qubit.amazon.dev/reporting?aggregateType=WAREHOUSE_ID&queryType=NORMAL&targetProcess=inbound&startDate=' + today + '&startTime=08%3A30%3A00&endDate=' + today + '&endTime=18%3A30%3A00&warehouseId=BLR8';
+    window.open(url, '_blank');
+}
+
+function loadFCLM() {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.csv';
+    input.onchange = function() { if(input.files[0]) processCSV(input.files[0], 'fclm'); };
+    input.click();
+}
+
+function loadAtlas() {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.csv';
+    input.onchange = function() { if(input.files[0]) processCSV(input.files[0], 'atlas'); };
+    input.click();
+}
+
+// ============ SCORE PAGE ============
+var trendData = null;
+var aftData = null;
+
+function processTrend(rows, filename) {
+    var headers = rows[0].map(h => h.toLowerCase().trim());
+    var trailerIdx = headers.indexOf('trailer_id');
+    var scannableIdx = headers.indexOf('source_scannable_id');
+    var notStowedIdx = headers.indexOf('not_stowed_qty');
+    var vridIdx = headers.indexOf('vrid');
+
+    if (trailerIdx < 0 || notStowedIdx < 0) {
+        document.getElementById('trend-status').innerHTML = '✗ Need columns: trailer_id, not_stowed_qty';
+        return;
+    }
+
+    document.getElementById('trend-status').innerHTML = '<span class="ok">' + filename + '</span>';
+    document.getElementById('trend-file').closest('.upload-area').classList.add('uploaded');
+    // Hide upload panel only when both files are loaded
+    checkHideUpload();
+    trendData = { rows: rows, headers: headers, trailerIdx: trailerIdx, scannableIdx: scannableIdx, notStowedIdx: notStowedIdx, vridIdx: vridIdx };
+    var fcskuIdx = headers.indexOf('fcsku');
+    trendData.fcskuIdx = fcskuIdx;
+    buildScore();
+}
+
+function processAFT(rows, filename) {
+    document.getElementById('aft-status').innerHTML = '<span class="ok">' + filename + '</span>';
+    document.getElementById('aft-file').closest('.upload-area').classList.add('uploaded');
+    checkHideUpload();
+    aftData = rows;
+
+    // Parse AFT into a map: Load ID → { sourceFC, details, reactive, status, left, total, shipmentRef, ymsArrival }
+    var headers = rows[0].map(h => h.toLowerCase().replace(/[":]/g, '').trim());
+    var loadIdx = headers.findIndex(h => h.includes('load id'));
+    var srcIdx = headers.findIndex(h => h.includes('source fc'));
+    var detailsIdx = headers.findIndex(h => h.includes('details'));
+    var reactiveIdx = headers.findIndex(h => h.includes('reactive quantity'));
+    var leftTotalIdx = headers.findIndex(h => h.includes('left/total'));
+    var statusIdx = headers.findIndex(h => h.includes('status'));
+    var shipmentIdx = headers.findIndex(h => h.includes('shipment reference id'));
+    var ymsIdx = headers.findIndex(h => h.includes('yms arrival'));
+
+    window._aftMap = {};
+    for (var i = 1; i < rows.length; i++) {
+        if (rows[i].length <= loadIdx) continue;
+        var loadId = (rows[i][loadIdx] || '').trim();
+        if (!loadId) continue;
+        var reactive = parseInt(rows[i][reactiveIdx]) || 0;
+        var leftTotal = (rows[i][leftTotalIdx] || '').trim();
+        var leftParts = leftTotal.split('/');
+        var leftVal = leftParts[0] ? leftParts[0].trim() : '';
+        var totalVal = leftParts[1] ? leftParts[1].trim() : '';
+        var shipmentRef = shipmentIdx >= 0 ? (rows[i][shipmentIdx] || '').trim() : '';
+        var ymsArrival = ymsIdx >= 0 ? (rows[i][ymsIdx] || '').trim() : '';
+        var details = (rows[i][detailsIdx] || '').trim();
+
+        // Determine VRID status
+        var vridStatus = 'Unknown';
+        var vridStatusColor = '#888';
+        if (!ymsArrival && details.toLowerCase().includes('view content')) {
+            vridStatus = 'Not Arrived';
+            vridStatusColor = '#dc3545';
+        } else if (ymsArrival && details.toLowerCase().includes('view content')) {
+            vridStatus = 'Unloading';
+            vridStatusColor = '#FF6F00';
+        } else if (ymsArrival && details.toLowerCase().includes('stowing progress')) {
+            vridStatus = 'Processing';
+            vridStatusColor = '#4CAF50';
+        } else if (!ymsArrival) {
+            vridStatus = 'Not Arrived';
+            vridStatusColor = '#dc3545';
+        } else {
+            vridStatus = 'Processing';
+            vridStatusColor = '#4CAF50';
+        }
+
+        // Build AFT URL
+        var aftUrl = shipmentRef ? 'https://afttransshipmenthub-eu.aka.amazon.com/BLR8/stowing-in-progress/' + shipmentRef : '';
+
+        window._aftMap[loadId] = {
+            sourceFC: (rows[i][srcIdx] || '').trim(),
+            details: details,
+            reactive: reactive,
+            reactiveLabel: reactive > 0 ? 'Reactive (' + reactive + ')' : 'Proactive',
+            status: (rows[i][statusIdx] || '').trim(),
+            left: leftVal,
+            total: totalVal,
+            shipmentRef: shipmentRef,
+            ymsArrival: ymsArrival,
+            vridStatus: vridStatus,
+            vridStatusColor: vridStatusColor,
+            aftUrl: aftUrl
+        };
+    }
+
+    if (trendData) buildScore();
+}
+
+function checkHideUpload() {
+    if (trendData && aftData) {
+        var uploadPanel = document.getElementById('upload-panel');
+        if (uploadPanel) uploadPanel.style.display = 'none';
+    }
+}
+
+function buildScore() {
+    if (!trendData) return;
+    var rows = trendData.rows;
+    var trailerIdx = trendData.trailerIdx;
+    var scannableIdx = trendData.scannableIdx;
+    var notStowedIdx = trendData.notStowedIdx;
+    var vridIdx = trendData.vridIdx;
+
+    // Build VRID map and Dwell map
+    var vridMap = {};
+    var totalItems = rows.length - 1;
+    var totalNotStowed = 0;
+
+    for (var i = 1; i < rows.length; i++) {
+        if (rows[i].length <= notStowedIdx) continue;
+        var trailer = (rows[i][trailerIdx] || '').trim();
+        var vrid = vridIdx >= 0 ? (rows[i][vridIdx] || '').trim() : '';
+        var ns = parseFloat(rows[i][notStowedIdx]) || 0;
+        totalNotStowed += ns;
+        if (vrid && trailer && !vridMap[trailer]) vridMap[trailer] = vrid;
+    }
+
+    // AFT data is parsed in processAFT and stored in window._aftMap
+
+    // Pivot: trailer_id → source_scannable_id → fcsku → sum of not_stowed_qty
+    // Also track ASINs per scannable for Same & Similar detection
+    // Same & Similar = same ASIN has different FCSKUs in same source_scannable_id
+    var pivotData = {};
+    var asinData = {}; // trailer → scannable → asin → Set of FCSKUs
+    var fcskuIdx = trendData.fcskuIdx;
+    var asinIdx = trendData.headers.indexOf('asin');
+    if (asinIdx < 0) asinIdx = trendData.headers.findIndex(function(h) { return h.includes('asin'); });
+    console.log('ASIN column index:', asinIdx, 'Headers:', trendData.headers.slice(0, 15));
+    for (var i = 1; i < rows.length; i++) {
+        if (rows[i].length <= notStowedIdx) continue;
+        var trailer = (rows[i][trailerIdx] || '').trim();
+        var scannable = scannableIdx >= 0 ? (rows[i][scannableIdx] || '').trim() : '';
+        var fcsku = fcskuIdx >= 0 ? (rows[i][fcskuIdx] || '').trim() : '-';
+        var asin = asinIdx >= 0 ? (rows[i][asinIdx] || '').trim() : '';
+        var ns = parseFloat(rows[i][notStowedIdx]) || 0;
+        if (!trailer || ns <= 0) continue;
+        if (!pivotData[trailer]) pivotData[trailer] = {};
+        if (!pivotData[trailer][scannable]) pivotData[trailer][scannable] = {};
+        if (!pivotData[trailer][scannable][fcsku]) pivotData[trailer][scannable][fcsku] = 0;
+        pivotData[trailer][scannable][fcsku] += ns;
+        // Track: for each ASIN, which FCSKUs does it appear with in this scannable?
+        if (!asinData[trailer]) asinData[trailer] = {};
+        if (!asinData[trailer][scannable]) asinData[trailer][scannable] = {};
+        if (asin) {
+            if (!asinData[trailer][scannable][asin]) asinData[trailer][scannable][asin] = new Set();
+            asinData[trailer][scannable][asin].add(fcsku);
+        }
+    }
+
+    // Store asinData globally for classification
+    window._asinData = asinData;
+
+    // Sort trailers by total
+    var trailerTotals = Object.entries(pivotData).map(function(e) {
+        var total = 0;
+        var scannableCount = Object.keys(e[1]).length;
+        Object.values(e[1]).forEach(function(fcskus) {
+            Object.values(fcskus).forEach(function(qty) { total += qty; });
+        });
+        return { trailer: e[0], scannables: e[1], total: total, scannableCount: scannableCount };
+    }).sort((a, b) => b.total - a.total);
+
+    var totalBuffer = trailerTotals.reduce((sum, e) => sum + e.total, 0);
+    var totalStowed = totalItems - totalNotStowed;
+
+    // Calculate bulk and high bulk counts
+    // Bulk VRID = ≥50% of scannables (buffer>=15) are bulk
+    // High Bulk VRID = ≥75% of scannables (buffer>=15) are bulk
+    var bulkVridCount = 0, highBulkVridCount = 0, lostOppCount = 0;
+    var opportunityData = { byFC: {}, byVRID: [] };
+    trailerTotals.forEach(function(t) {
+        var bulkScannableCount = 0, ssScannableCount = 0;
+        var bulkBuffer = 0, lostOppBuffer = 0;
+        var aft = window._aftMap ? window._aftMap[t.trailer] : null;
+        var sourceFC = aft ? aft.sourceFC : 'Unknown';
+
+        Object.entries(t.scannables).forEach(function(sc) {
+            var scannableId = sc[0];
+            var scTotal = Object.values(sc[1]).reduce((s,v) => s+v, 0);
+            if (scTotal >= 15) {
+                // Check Same & Similar: ASIN has multiple FCSKUs in same scannable
+                var hasSameSimilar = false;
+                if (window._asinData && window._asinData[t.trailer] && window._asinData[t.trailer][scannableId]) {
+                    Object.values(window._asinData[t.trailer][scannableId]).forEach(function(fcskuSet) { if (fcskuSet.size > 1) hasSameSimilar = true; });
+                }
+                if (!hasSameSimilar) {
+                    bulkScannableCount++;
+                    bulkBuffer += scTotal;
+                } else {
+                    ssScannableCount++;
+                    lostOppBuffer += scTotal;
+                }
+            }
+        });
+        var totalEligible = bulkScannableCount + ssScannableCount;
+        var bulkPct = totalEligible > 0 ? (bulkScannableCount / totalEligible) : 0;
+        if (bulkPct >= 0.5) bulkVridCount++;
+        if (bulkPct >= 0.75) highBulkVridCount++;
+        if (ssScannableCount > 0) lostOppCount++;
+
+        // Track by Source FC
+        if (!opportunityData.byFC[sourceFC]) opportunityData.byFC[sourceFC] = { opportunity: 0, lostOpportunity: 0 };
+        opportunityData.byFC[sourceFC].opportunity += bulkBuffer;
+        opportunityData.byFC[sourceFC].lostOpportunity += lostOppBuffer;
+
+        // Track by VRID
+        opportunityData.byVRID.push({ trailer: t.trailer, sourceFC: sourceFC, opportunity: bulkBuffer, lostOpportunity: lostOppBuffer });
+    });
+
+    // Store globally
+    window._opportunityData = opportunityData;
+
+    // Search bar (above KPIs)
+    var html = '<div style="margin:15px 30px;">';
+    html += '<input type="text" id="vrid-search" placeholder="Search (VRID, Source FC, FCSKU, Scannable...)" style="width:100%; padding:10px 14px; border:1px solid #ddd; border-radius:8px; font-size:13px; background:#fff;" onkeydown="if(event.key===\'Enter\')searchVRIDs()" oninput="if(!this.value.trim()){clearSearch()}">';
+    html += '</div>';
+
+    // KPIs centered
+    html += '<div style="display:flex; gap:16px; margin:0 30px 20px; flex-wrap:wrap; justify-content:center;">';
+    html += '<div style="width:160px; height:140px; background:#fff; border-radius:12px; padding:20px; box-shadow:0 1px 6px rgba(214,51,132,0.1); cursor:pointer; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border-top:3px solid #d63384;" onclick="filterVRIDs(\'all\')"><div style="font-size:10px; color:#888; text-transform:uppercase; font-weight:600;">Total VRIDs</div><div style="font-size:32px; font-weight:700; margin:4px 0;">' + trailerTotals.length + '</div></div>';
+    html += '<div style="width:160px; height:140px; background:#fff; border-radius:12px; padding:20px; box-shadow:0 1px 6px rgba(214,51,132,0.1); cursor:pointer; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border-top:3px solid #e91e8c;" onclick="filterVRIDs(\'bulk\')"><div style="font-size:10px; color:#888; text-transform:uppercase; font-weight:600;">Bulk VRIDs</div><div style="font-size:32px; font-weight:700; margin:4px 0;">' + bulkVridCount + '</div><div style="font-size:9px; color:#888;">≥50% bulk</div></div>';
+    html += '<div style="width:160px; height:140px; background:#fff; border-radius:12px; padding:20px; box-shadow:0 1px 6px rgba(214,51,132,0.1); cursor:pointer; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border-top:3px solid #ff4081;" onclick="filterVRIDs(\'highbulk\')"><div style="font-size:10px; color:#888; text-transform:uppercase; font-weight:600;">High Bulk VRIDs</div><div style="font-size:32px; font-weight:700; margin:4px 0;">' + highBulkVridCount + '</div><div style="font-size:9px; color:#888;">≥75% bulk</div></div>';
+    html += '<div style="width:160px; height:140px; background:#fff; border-radius:12px; padding:20px; box-shadow:0 1px 6px rgba(214,51,132,0.1); cursor:pointer; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border-top:3px solid #880e4f;" onclick="showOpportunityAnalysis()"><div style="font-size:10px; color:#888; text-transform:uppercase; font-weight:600;">Lost Opportunity</div><div style="font-size:32px; font-weight:700; margin:4px 0; color:#880e4f;">' + lostOppCount + '</div></div>';
+    html += '</div>';
+
+    // Status KPI buttons
+    var notArrivedCount = 0, unloadingCount = 0, processingCount = 0, noDataCount = 0;
+    trailerTotals.forEach(function(t) {
+        var aft = window._aftMap ? window._aftMap[t.trailer] : null;
+        if (!aft) { noDataCount++; return; }
+        if (aft.vridStatus === 'Not Arrived') notArrivedCount++;
+        else if (aft.vridStatus === 'Unloading') unloadingCount++;
+        else if (aft.vridStatus === 'Processing') processingCount++;
+    });
+    html += '<div style="display:flex; gap:12px; margin:0 30px 20px; flex-wrap:wrap; justify-content:center;">';
+    html += '<div style="width:130px; height:100px; background:#fff; border-radius:10px; padding:14px; box-shadow:0 1px 6px rgba(0,0,0,0.06); cursor:pointer; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border-top:3px solid #dc3545;" onclick="filterVRIDsByStatus(\'Not Arrived\')"><div style="font-size:9px; color:#888; text-transform:uppercase; font-weight:600;">Not Arrived</div><div style="font-size:24px; font-weight:700; color:#dc3545; margin:2px 0;">' + notArrivedCount + '</div></div>';
+    html += '<div style="width:130px; height:100px; background:#fff; border-radius:10px; padding:14px; box-shadow:0 1px 6px rgba(0,0,0,0.06); cursor:pointer; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border-top:3px solid #FF6F00;" onclick="filterVRIDsByStatus(\'Unloading\')"><div style="font-size:9px; color:#888; text-transform:uppercase; font-weight:600;">Unloading</div><div style="font-size:24px; font-weight:700; color:#FF6F00; margin:2px 0;">' + unloadingCount + '</div></div>';
+    html += '<div style="width:130px; height:100px; background:#fff; border-radius:10px; padding:14px; box-shadow:0 1px 6px rgba(0,0,0,0.06); cursor:pointer; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border-top:3px solid #4CAF50;" onclick="filterVRIDsByStatus(\'Processing\')"><div style="font-size:9px; color:#888; text-transform:uppercase; font-weight:600;">Processing</div><div style="font-size:24px; font-weight:700; color:#4CAF50; margin:2px 0;">' + processingCount + '</div></div>';
+    if (noDataCount > 0) {
+        html += '<div style="width:130px; height:100px; background:#fff; border-radius:10px; padding:14px; box-shadow:0 1px 6px rgba(0,0,0,0.06); cursor:pointer; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border-top:3px solid #999;" onclick="filterVRIDsByStatus(\'No Data\')"><div style="font-size:9px; color:#888; text-transform:uppercase; font-weight:600;">No AFT Data</div><div style="font-size:24px; font-weight:700; color:#999; margin:2px 0;">' + noDataCount + '</div></div>';
+    }
+    html += '</div>';
+
+    html += '<div id="vrid-search-results"></div>';
+    html += '<div id="vrid-chart"></div>';
+    html += '<div id="vrid-detail"></div>';
+
+    // VRID list (hidden by default - shown on KPI click or search)
+    html += '<div id="vrid-list" style="display:none; margin:0 30px;">';
+
+    // Store trailer data globally for search
+    window._trailerTotals = trailerTotals;
+
+    trailerTotals.forEach(function(t, tIdx) {
+        html += renderVRID(t, tIdx);
+    });
+
+    html += '</div>';
+
+    document.getElementById('score-results').innerHTML = html;
+}
+
+function filterVRIDs(type) {
+    if (!window._trailerTotals) return;
+    var listEl = document.getElementById('vrid-list');
+    listEl.style.display = 'block';
+    var html = '';
+    var idx = 0;
+    window._trailerTotals.forEach(function(t) {
+        var show = false;
+        if (type === 'all') show = true;
+        else {
+            var bulkScannableCount = 0, ssScannableCount = 0;
+            Object.entries(t.scannables).forEach(function(sc) {
+                var scannableId = sc[0];
+                var scTotal = Object.values(sc[1]).reduce((s,v) => s+v, 0);
+                if (scTotal >= 15) {
+                    var hasSameSimilar = false;
+                    if (window._asinData && window._asinData[t.trailer] && window._asinData[t.trailer][scannableId]) {
+                        Object.values(window._asinData[t.trailer][scannableId]).forEach(function(fcskuSet) { if (fcskuSet.size > 1) hasSameSimilar = true; });
+                    }
+                    if (!hasSameSimilar) bulkScannableCount++;
+                    else ssScannableCount++;
+                }
+            });
+            var totalEligible = bulkScannableCount + ssScannableCount;
+            var bulkPct = totalEligible > 0 ? (bulkScannableCount / totalEligible) : 0;
+            if (type === 'bulk' && bulkPct >= 0.5) show = true;
+            if (type === 'highbulk' && bulkPct >= 0.75) show = true;
+        }
+        if (show) html += renderVRID(t, idx);
+        idx++;
+    });
+    listEl.innerHTML = html;
+}
+
+function filterVRIDsByStatus(status) {
+    if (!window._trailerTotals) return;
+    var listEl = document.getElementById('vrid-list');
+    listEl.style.display = 'block';
+    var html = '';
+    var idx = 0;
+    window._trailerTotals.forEach(function(t) {
+        var aft = window._aftMap ? window._aftMap[t.trailer] : null;
+        var show = false;
+        if (status === 'No Data' && !aft) show = true;
+        else if (aft && aft.vridStatus === status) show = true;
+        if (show) html += renderVRID(t, idx);
+        idx++;
+    });
+    listEl.innerHTML = html;
+}
+function renderVRID(t, tIdx) {
+    // Categorize scannables
+    var scannableEntries = Object.entries(t.scannables).sort(function(a, b) {
+        var totalA = Object.values(a[1]).reduce((s,v) => s+v, 0);
+        var totalB = Object.values(b[1]).reduce((s,v) => s+v, 0);
+        return totalB - totalA;
+    });
+
+    var sameSimilar = [];
+    var bulk = [];
+    var normalBuffer = [];
+    // Classification is per-ASIN within each scannable:
+    // Same & Similar = ASIN has >1 FCSKU in same source_scannable_id
+    // Bulk = ASIN has exactly 1 FCSKU in same source_scannable_id (and scannable total >= 15)
+    // Normal = scannable total < 15
+    // A single scannable can have both S&S ASINs and Bulk ASINs
+    // We build: sameSimilar = [{scannableId, asins: [{asin, fcskus: [{name, qty}]}]}]
+    //           bulk = [{scannableId, asins: [{asin, fcskus: [{name, qty}]}]}]
+    scannableEntries.forEach(function(sc) {
+        var scannableId = sc[0];
+        var scTotal = Object.values(sc[1]).reduce((s,v) => s+v, 0);
+        if (scTotal < 15) {
+            normalBuffer.push(sc);
+        } else {
+            var scAsinData = (window._asinData && window._asinData[t.trailer] && window._asinData[t.trailer][scannableId]) ? window._asinData[t.trailer][scannableId] : {};
+            var fcskus = Object.entries(sc[1]);
+            // Group FCSKUs by ASIN
+            var asinGrouped = {};
+            fcskus.forEach(function(f) {
+                var fcskuName = f[0];
+                var fcskuQty = f[1];
+                var matchedAsins = Object.entries(scAsinData).filter(function(e){ return e[1].has(fcskuName); }).map(function(e){ return e[0]; });
+                if (matchedAsins.length === 0) matchedAsins = ['-'];
+                matchedAsins.forEach(function(asin) {
+                    if (!asinGrouped[asin]) asinGrouped[asin] = { fcskus: [], totalQty: 0 };
+                    asinGrouped[asin].fcskus.push({ name: fcskuName, qty: fcskuQty });
+                    asinGrouped[asin].totalQty += fcskuQty;
+                });
+            });
+            // Split ASINs into S&S (>1 FCSKU) and Bulk (exactly 1 FCSKU)
+            var ssAsins = [];
+            var bulkAsins = [];
+            Object.entries(asinGrouped).forEach(function(ae) {
+                if (ae[1].fcskus.length > 1) {
+                    ssAsins.push({ asin: ae[0], fcskus: ae[1].fcskus, totalQty: ae[1].totalQty });
+                } else {
+                    bulkAsins.push({ asin: ae[0], fcskus: ae[1].fcskus, totalQty: ae[1].totalQty });
+                }
+            });
+            if (ssAsins.length > 0) {
+                var ssTotal = ssAsins.reduce(function(s, a) { return s + a.totalQty; }, 0);
+                sameSimilar.push({ scannableId: scannableId, asins: ssAsins, total: ssTotal });
+            }
+            if (bulkAsins.length > 0) {
+                var bulkTotal = bulkAsins.reduce(function(s, a) { return s + a.totalQty; }, 0);
+                bulk.push({ scannableId: scannableId, asins: bulkAsins, total: bulkTotal });
+            }
+        }
+    });
+
+    // Check for high bulk (any bulk scannable with total > 250)
+    var highBulk = bulk.filter(function(b) { return b.total > 250; });
+
+    var html = '';
+    html += '<details id="vrid-' + tIdx + '" style="margin-bottom:4px; border:1px solid #e8e8e8; border-radius:8px;">';
+    html += '<summary style="padding:10px 14px; cursor:pointer; background:#fff; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:5px; border-radius:8px;">';
+    html += '<span><b style="color:#d63384;">' + t.trailer + '</b>';
+
+    // Show minimal AFT info
+    if (window._aftMap && window._aftMap[t.trailer]) {
+        var aft = window._aftMap[t.trailer];
+        var sfcType = getSFCType(aft.sourceFC);
+        html += ' <small style="color:#888;">' + aft.sourceFC + ' (' + sfcType + ')</small>';
+        // Status button
+        if (aft.aftUrl) {
+            html += ' <a href="' + aft.aftUrl + '" target="_blank" onclick="event.stopPropagation();" style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:10px; font-weight:600; color:#fff; background:' + aft.vridStatusColor + '; text-decoration:none; margin-left:4px;">' + aft.vridStatus + '</a>';
+        } else {
+            html += ' <span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:10px; font-weight:600; color:#fff; background:' + aft.vridStatusColor + '; margin-left:4px;">' + aft.vridStatus + '</span>';
+        }
+    }
+    html += '</span>';
+    html += '<span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">';
+    html += '<span>Total Buffer: <b>' + Math.round(t.total) + '</b></span>';
+    html += '<button class="btn" style="background:#d63384; padding:4px 10px; font-size:11px;" onclick="event.stopPropagation(); showSection(\'ss-' + tIdx + '\', [\'bulk-' + tIdx + '\',\'normal-' + tIdx + '\',\'highbulk-' + tIdx + '\'], \'vrid-' + tIdx + '\')">Same & Similar (' + sameSimilar.length + ')</button>';
+    html += '<button class="btn" style="background:#e91e8c; padding:4px 10px; font-size:11px;" onclick="event.stopPropagation(); showSection(\'bulk-' + tIdx + '\', [\'ss-' + tIdx + '\',\'normal-' + tIdx + '\',\'highbulk-' + tIdx + '\'], \'vrid-' + tIdx + '\')">Bulk (' + bulk.length + ')</button>';
+    html += '<button class="btn" style="background:#f48fb1; padding:4px 10px; font-size:11px;" onclick="event.stopPropagation(); showSection(\'normal-' + tIdx + '\', [\'ss-' + tIdx + '\',\'bulk-' + tIdx + '\',\'highbulk-' + tIdx + '\'], \'vrid-' + tIdx + '\')">Normal (' + normalBuffer.length + ')</button>';
+    if (highBulk.length > 0) {
+        html += '<button class="btn" style="background:#ff4081; padding:4px 10px; font-size:11px;" onclick="event.stopPropagation(); showSection(\'highbulk-' + tIdx + '\', [\'ss-' + tIdx + '\',\'bulk-' + tIdx + '\',\'normal-' + tIdx + '\'], \'vrid-' + tIdx + '\')">High Bulk (' + highBulk.length + ')</button>';
+    }
+    html += '</span></summary>';
+
+    html += '<div style="padding:5px 15px;">';
+
+    // Same & Similar section
+    html += '<div id="ss-' + tIdx + '" style="display:none;">';
+    if (sameSimilar.length > 0) {
+        html += '<div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0 5px;">';
+        html += '<h5 style="color:#1976D2;">Same & Similar (' + sameSimilar.length + ')</h5>';
+        html += '<div style="display:flex; gap:4px;">';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'ss-list-' + tIdx + '\',\'buffer\')">Buffer ↕</button>';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'ss-list-' + tIdx + '\',\'asins\')">ASINs ↕</button>';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'ss-list-' + tIdx + '\',\'fcskus\')">FCSKUs ↕</button>';
+        html += '</div></div>';
+        html += '<div id="ss-list-' + tIdx + '">';
+        sameSimilar.forEach(function(item) {
+            var asinCount = item.asins.length;
+            var fcskuCount = item.asins.reduce(function(s, a) { return s + a.fcskus.length; }, 0);
+            html += '<div class="sortable-item" data-buffer="' + item.total + '" data-asins="' + asinCount + '" data-fcskus="' + fcskuCount + '" style="margin:8px 0; padding:10px 14px; background:#fff; border-left:3px solid #1976D2; border-radius:4px;">';
+            html += '<div style="font-size:13px; font-weight:700; color:#1976D2;">' + item.scannableId + ' <span style="color:#666; font-weight:400; font-size:11px;">(Buffer: ' + Math.round(item.total) + ' | ASINs: ' + asinCount + ' | FCSKUs: ' + fcskuCount + ')</span></div>';
+            item.asins.sort(function(a, b) { return b.totalQty - a.totalQty; }).forEach(function(asinItem) {
+                html += '<div style="margin:6px 0 2px 16px;">';
+                html += '<div style="font-size:12px; font-weight:600; color:#333;">├─ ' + asinItem.asin + ' <span style="color:#888; font-weight:400;">(' + Math.round(asinItem.totalQty) + ')</span></div>';
+                asinItem.fcskus.sort(function(a, b) { return b.qty - a.qty; }).forEach(function(fItem, fi) {
+                    var prefix = fi === asinItem.fcskus.length - 1 ? '└─' : '├─';
+                    html += '<div style="margin-left:20px; font-size:11px; color:#555; padding:2px 0;">│&nbsp;&nbsp;' + prefix + ' ' + fItem.name + ' <b>(' + Math.round(fItem.qty) + ')</b></div>';
+                });
+                html += '</div>';
+            });
+            html += '</div>';
+        });
+        html += '</div>';
+    } else {
+        html += '<p style="color:#999; margin:10px 0;">No Same & Similar items</p>';
+    }
+    html += '</div>';
+
+    // Bulk section (sorted: high bulk first)
+    html += '<div id="bulk-' + tIdx + '" style="display:none;">';
+    if (bulk.length > 0) {
+        var sortedBulk = bulk.slice().sort(function(a, b) { return b.total - a.total; });
+        html += '<div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0 5px;">';
+        html += '<h5 style="color:#555;">Bulk (' + bulk.length + ')</h5>';
+        html += '<div style="display:flex; gap:4px;">';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'bulk-list-' + tIdx + '\',\'buffer\')">Buffer ↕</button>';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'bulk-list-' + tIdx + '\',\'asins\')">ASINs ↕</button>';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'bulk-list-' + tIdx + '\',\'fcskus\')">FCSKUs ↕</button>';
+        html += '</div></div>';
+        html += '<div id="bulk-list-' + tIdx + '">';
+        sortedBulk.forEach(function(item) {
+            var isHighBulk = item.total > 250;
+            var borderColor = isHighBulk ? '#1a1a1a' : '#888';
+            var asinCount = item.asins.length;
+            var fcskuCount = item.asins.reduce(function(s, a) { return s + a.fcskus.length; }, 0);
+            html += '<div class="sortable-item" data-buffer="' + item.total + '" data-asins="' + asinCount + '" data-fcskus="' + fcskuCount + '" style="margin:8px 0; padding:10px 14px; background:#fff; border-left:3px solid ' + borderColor + '; border-radius:4px;">';
+            html += '<div style="font-size:13px; font-weight:700; color:#333;">' + item.scannableId + ' <span style="color:#666; font-weight:400; font-size:11px;">(Buffer: ' + Math.round(item.total) + ' | ASINs: ' + asinCount + ' | FCSKUs: ' + fcskuCount + ')</span>';
+            if (isHighBulk) html += ' <span style="background:#1a1a1a; color:white; padding:1px 6px; border-radius:3px; font-size:10px;">HIGH BULK</span>';
+            html += '</div>';
+            item.asins.sort(function(a, b) { return b.totalQty - a.totalQty; }).forEach(function(asinItem) {
+                html += '<div style="margin:6px 0 2px 16px;">';
+                html += '<div style="font-size:12px; font-weight:600; color:#333;">├─ ' + asinItem.asin + ' <span style="color:#888; font-weight:400;">(' + Math.round(asinItem.totalQty) + ')</span></div>';
+                asinItem.fcskus.sort(function(a, b) { return b.qty - a.qty; }).forEach(function(fItem, fi) {
+                    var prefix = fi === asinItem.fcskus.length - 1 ? '└─' : '├─';
+                    html += '<div style="margin-left:20px; font-size:11px; color:#555; padding:2px 0;">│&nbsp;&nbsp;' + prefix + ' ' + fItem.name + ' <b>(' + Math.round(fItem.qty) + ')</b></div>';
+                });
+                html += '</div>';
+            });
+            html += '</div>';
+        });
+        html += '</div>';
+    } else {
+        html += '<p style="color:#999; margin:10px 0;">No Bulk items</p>';
+    }
+    html += '</div>';
+
+    // Normal Buffer section (items < 15)
+    html += '<div id="normal-' + tIdx + '" style="display:none;">';
+    if (normalBuffer.length > 0) {
+        html += '<div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0 5px;">';
+        html += '<h5 style="color:#9C27B0;">Normal Buffer (' + normalBuffer.length + ')</h5>';
+        html += '<div style="display:flex; gap:4px;">';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'normal-list-' + tIdx + '\',\'buffer\')">Buffer ↕</button>';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'normal-list-' + tIdx + '\',\'asins\')">ASINs ↕</button>';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'normal-list-' + tIdx + '\',\'fcskus\')">FCSKUs ↕</button>';
+        html += '</div></div>';
+        html += '<div id="normal-list-' + tIdx + '">';
+        normalBuffer.forEach(function(sc) {
+            var scannableId = sc[0];
+            var fcskus = Object.entries(sc[1]).sort((a,b) => b[1] - a[1]);
+            var scTotal = Object.values(sc[1]).reduce((s,v) => s+v, 0);
+            var scAsinData = (window._asinData && window._asinData[t.trailer] && window._asinData[t.trailer][scannableId]) ? window._asinData[t.trailer][scannableId] : {};
+            var asinCount = Object.keys(scAsinData).length;
+            var fcskuCount = Object.keys(sc[1]).length;
+            html += '<div class="sortable-item" data-buffer="' + scTotal + '" data-asins="' + asinCount + '" data-fcskus="' + fcskuCount + '" style="margin:8px 0; padding:10px 14px; background:#fff; border-left:3px solid #9C27B0; border-radius:4px;">';
+            html += '<div style="font-size:13px; font-weight:700; color:#9C27B0;">' + scannableId + ' <span style="color:#666; font-weight:400; font-size:11px;">(Buffer: ' + Math.round(scTotal) + ' | ASINs: ' + asinCount + ' | FCSKUs: ' + fcskuCount + ')</span></div>';
+            // Group by ASIN
+            var asinGrouped = {};
+            fcskus.forEach(function(f) {
+                var fcskuName = f[0];
+                var fcskuQty = f[1];
+                var matchedAsins = Object.entries(scAsinData).filter(function(e){ return e[1].has(fcskuName); }).map(function(e){ return e[0]; });
+                if (matchedAsins.length === 0) matchedAsins = ['-'];
+                matchedAsins.forEach(function(asin) {
+                    if (!asinGrouped[asin]) asinGrouped[asin] = { fcskus: [], totalQty: 0 };
+                    asinGrouped[asin].fcskus.push({ name: fcskuName, qty: fcskuQty });
+                    asinGrouped[asin].totalQty += fcskuQty;
+                });
+            });
+            var sortedAsins = Object.entries(asinGrouped).sort(function(a, b) { return b[1].totalQty - a[1].totalQty; });
+            sortedAsins.forEach(function(asinEntry) {
+                var asin = asinEntry[0];
+                var asinInfo = asinEntry[1];
+                html += '<div style="margin:6px 0 2px 16px;">';
+                html += '<div style="font-size:12px; font-weight:600; color:#333;">├─ ' + asin + ' <span style="color:#888; font-weight:400;">(' + Math.round(asinInfo.totalQty) + ')</span></div>';
+                asinInfo.fcskus.sort(function(a, b) { return b.qty - a.qty; }).forEach(function(fItem, fi) {
+                    var prefix = fi === asinInfo.fcskus.length - 1 ? '└─' : '├─';
+                    html += '<div style="margin-left:20px; font-size:11px; color:#555; padding:2px 0;">│&nbsp;&nbsp;' + prefix + ' ' + fItem.name + ' <b>(' + Math.round(fItem.qty) + ')</b></div>';
+                });
+                html += '</div>';
+            });
+            html += '</div>';
+        });
+        html += '</div>';
+    } else {
+        html += '<p style="color:#999; margin:10px 0;">No Normal Buffer items</p>';
+    }
+    html += '</div>';
+
+    // High Bulk section (bulk items > 250)
+    html += '<div id="highbulk-' + tIdx + '" style="display:none;">';
+    if (highBulk.length > 0) {
+        html += '<div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0 5px;">';
+        html += '<h5 style="color:#dc3545;">⚠️ High Bulk Buffer &gt;250 (' + highBulk.length + ')</h5>';
+        html += '<div style="display:flex; gap:4px;">';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'highbulk-list-' + tIdx + '\',\'buffer\')">Buffer ↕</button>';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'highbulk-list-' + tIdx + '\',\'asins\')">ASINs ↕</button>';
+        html += '<button class="btn" style="background:#eee; color:#333; padding:3px 8px; font-size:10px;" onclick="event.stopPropagation(); sortSectionItems(\'highbulk-list-' + tIdx + '\',\'fcskus\')">FCSKUs ↕</button>';
+        html += '</div></div>';
+        html += '<div id="highbulk-list-' + tIdx + '">';
+        highBulk.slice().sort(function(a, b) { return b.total - a.total; }).forEach(function(item) {
+            var asinCount = item.asins.length;
+            var fcskuCount = item.asins.reduce(function(s, a) { return s + a.fcskus.length; }, 0);
+            html += '<div class="sortable-item" data-buffer="' + item.total + '" data-asins="' + asinCount + '" data-fcskus="' + fcskuCount + '" style="margin:8px 0; padding:10px 14px; background:#fff5f5; border-left:3px solid #dc3545; border-radius:4px;">';
+            html += '<div style="font-size:13px; font-weight:700; color:#dc3545;">' + item.scannableId + ' <span style="color:#666; font-weight:400; font-size:11px;">(Buffer: ' + Math.round(item.total) + ' | ASINs: ' + asinCount + ' | FCSKUs: ' + fcskuCount + ')</span>';
+            html += ' <span style="background:#dc3545; color:white; padding:1px 6px; border-radius:3px; font-size:10px;">HIGH BULK</span></div>';
+            item.asins.sort(function(a, b) { return b.totalQty - a.totalQty; }).forEach(function(asinItem) {
+                html += '<div style="margin:6px 0 2px 16px;">';
+                html += '<div style="font-size:12px; font-weight:600; color:#333;">├─ ' + asinItem.asin + ' <span style="color:#888; font-weight:400;">(' + Math.round(asinItem.totalQty) + ')</span></div>';
+                asinItem.fcskus.sort(function(a, b) { return b.qty - a.qty; }).forEach(function(fItem, fi) {
+                    var prefix = fi === asinItem.fcskus.length - 1 ? '└─' : '├─';
+                    html += '<div style="margin-left:20px; font-size:11px; color:#555; padding:2px 0;">│&nbsp;&nbsp;' + prefix + ' ' + fItem.name + ' <b>(' + Math.round(fItem.qty) + ')</b></div>';
+                });
+                html += '</div>';
+            });
+            html += '</div>';
+        });
+        html += '</div>';
+    } else {
+        html += '<p style="color:#999; margin:10px 0;">No High Bulk items</p>';
+    }
+    html += '</div>';
+
+    // Inline detail panel (shows when row is expanded)
+    var aft = (window._aftMap && window._aftMap[t.trailer]) ? window._aftMap[t.trailer] : null;
+    html += '<div style="padding:12px 15px; background:#f9f9f9; border-top:1px solid #eee;">';
+    if (aft) {
+        var sfcType = getSFCType(aft.sourceFC);
+        html += '<div style="display:flex; gap:16px; flex-wrap:wrap; font-size:12px; margin-bottom:10px; align-items:center;">';
+        html += '<span><b>Source FC:</b> ' + aft.sourceFC + ' <span style="color:#1976D2;">(' + sfcType + ')</span></span>';
+        html += '<span><b>VRID Status:</b> ';
+        if (aft.aftUrl) {
+            html += '<a href="' + aft.aftUrl + '" target="_blank" style="display:inline-block; padding:3px 10px; border-radius:4px; font-size:11px; font-weight:600; color:#fff; background:' + aft.vridStatusColor + '; text-decoration:none;">' + aft.vridStatus + ' →</a>';
+        } else {
+            html += '<span style="display:inline-block; padding:3px 10px; border-radius:4px; font-size:11px; font-weight:600; color:#fff; background:' + aft.vridStatusColor + ';">' + aft.vridStatus + '</span>';
+        }
+        html += '</span>';
+        html += '<span><b>Buffer Type:</b> <span style="color:' + (aft.reactive > 0 ? '#dc3545' : '#4CAF50') + ';">' + aft.reactiveLabel + '</span></span>';
+        html += '<span><b>Left/Total:</b> ' + aft.left + '/' + aft.total + '</span>';
+        if (aft.ymsArrival) html += '<span><b>YMS Arrival:</b> ' + aft.ymsArrival + '</span>';
+        html += '</div>';
+    }
+    // Mini KPIs - calculate counts
+    var totalScannables = sameSimilar.length + bulk.length + normalBuffer.length;
+    var totalAsins = 0, totalFcskus = 0;
+    sameSimilar.forEach(function(item) { totalAsins += item.asins.length; item.asins.forEach(function(a) { totalFcskus += a.fcskus.length; }); });
+    bulk.forEach(function(item) { totalAsins += item.asins.length; item.asins.forEach(function(a) { totalFcskus += a.fcskus.length; }); });
+    normalBuffer.forEach(function(sc) {
+        var scannableId = sc[0];
+        var scAsinData = (window._asinData && window._asinData[t.trailer] && window._asinData[t.trailer][scannableId]) ? window._asinData[t.trailer][scannableId] : {};
+        totalAsins += Object.keys(scAsinData).length;
+        totalFcskus += Object.keys(sc[1]).length;
+    });
+    html += '<div style="display:flex; gap:10px; flex-wrap:wrap;">';
+    html += '<div style="background:#fff; padding:8px 12px; border-radius:6px; border:1px solid #e8e8e8; text-align:center;"><div style="font-size:9px; color:#888; text-transform:uppercase;">Buffer</div><div style="font-size:16px; font-weight:700;">' + Math.round(t.total) + '</div></div>';
+    html += '<div style="background:#fff; padding:8px 12px; border-radius:6px; border:1px solid #e8e8e8; text-align:center;"><div style="font-size:9px; color:#555; text-transform:uppercase;">Scannables</div><div style="font-size:16px; font-weight:700;">' + totalScannables + '</div></div>';
+    html += '<div style="background:#fff; padding:8px 12px; border-radius:6px; border:1px solid #e8e8e8; text-align:center;"><div style="font-size:9px; color:#555; text-transform:uppercase;">ASINs</div><div style="font-size:16px; font-weight:700;">' + totalAsins + '</div></div>';
+    html += '<div style="background:#fff; padding:8px 12px; border-radius:6px; border:1px solid #e8e8e8; text-align:center;"><div style="font-size:9px; color:#555; text-transform:uppercase;">FCSKUs</div><div style="font-size:16px; font-weight:700;">' + totalFcskus + '</div></div>';
+    html += '<div style="background:#fff; padding:8px 12px; border-radius:6px; border:1px solid #e8e8e8; text-align:center;"><div style="font-size:9px; color:#1976D2; text-transform:uppercase;">S&S</div><div style="font-size:16px; font-weight:700;">' + sameSimilar.length + '</div></div>';
+    html += '<div style="background:#fff; padding:8px 12px; border-radius:6px; border:1px solid #e8e8e8; text-align:center;"><div style="font-size:9px; color:#FF6F00; text-transform:uppercase;">Bulk</div><div style="font-size:16px; font-weight:700;">' + bulk.length + '</div></div>';
+    html += '<div style="background:#fff; padding:8px 12px; border-radius:6px; border:1px solid #e8e8e8; text-align:center;"><div style="font-size:9px; color:#dc3545; text-transform:uppercase;">High Bulk</div><div style="font-size:16px; font-weight:700;">' + highBulk.length + '</div></div>';
+    html += '<div style="background:#fff; padding:8px 12px; border-radius:6px; border:1px solid #e8e8e8; text-align:center;"><div style="font-size:9px; color:#9C27B0; text-transform:uppercase;">Normal</div><div style="font-size:16px; font-weight:700;">' + normalBuffer.length + '</div></div>';
+    html += '</div>';
+    html += '</div>';
+
+    html += '</div></details>';
+    return html;
+}
+
+function searchVRIDs() {
+    var input = document.getElementById('vrid-search').value.trim();
+    if (!input || !window._trailerTotals) return;
+
+    // Accept commas, spaces, newlines as separators
+    var searchTerms = input.split(/[\s,]+/).map(s => s.trim().toUpperCase()).filter(s => s);
+    var results = [];
+    var foundTrailers = {};
+
+    window._trailerTotals.forEach(function(t) {
+        var matched = false;
+        var matchedScannables = [];
+
+        // Check if search matches VRID (exact match for terms 5+ chars, includes for shorter)
+        if (searchTerms.some(function(term) {
+            if (term.length >= 5) return t.trailer.toUpperCase() === term;
+            return t.trailer.toUpperCase().includes(term);
+        })) {
+            matched = true;
+        }
+
+        // Check if search matches Source FC or SFC Type
+        var aft = window._aftMap ? window._aftMap[t.trailer] : null;
+        if (aft) {
+            var srcFC = aft.sourceFC.toUpperCase();
+            var sfcType = getSFCType(aft.sourceFC).toUpperCase();
+            if (searchTerms.some(function(term) {
+                return srcFC.includes(term) || sfcType.includes(term);
+            })) {
+                matched = true;
+            }
+        }
+
+        // Check if search matches any source_scannable_id or FCSKU
+        Object.entries(t.scannables).forEach(function(sc) {
+            var scannableId = sc[0].toUpperCase();
+            var fcskus = Object.keys(sc[1]).map(f => f.toUpperCase());
+            if (searchTerms.some(term => scannableId.includes(term) || fcskus.some(f => f.includes(term)))) {
+                matched = true;
+                matchedScannables.push(sc);
+            }
+        });
+
+        if (matched) {
+            // Calculate categories
+            var scannableEntries = Object.entries(t.scannables);
+            var sameSimilarCount = 0, bulkCount = 0, normalCount = 0, highBulkCount = 0;
+            var bulkBuffer = 0, ssBuffer = 0, normalBufferTotal = 0;
+
+            scannableEntries.forEach(function(sc) {
+                var scannableId = sc[0];
+                var scTotal = Object.values(sc[1]).reduce((s,v) => s+v, 0);
+                if (scTotal < 15) {
+                    normalCount++;
+                    normalBufferTotal += scTotal;
+                } else {
+                    var hasSameSimilar = false;
+                    if (window._asinData && window._asinData[t.trailer] && window._asinData[t.trailer][scannableId]) {
+                        Object.values(window._asinData[t.trailer][scannableId]).forEach(function(fcskuSet) { if (fcskuSet.size > 1) hasSameSimilar = true; });
+                    }
+                    if (hasSameSimilar) {
+                        sameSimilarCount++;
+                        ssBuffer += scTotal;
+                    } else {
+                        bulkCount++;
+                        bulkBuffer += scTotal;
+                        if (scTotal > 250) highBulkCount++;
+                    }
+                }
+            });
+
+            foundTrailers[t.trailer] = true;
+            results.push({
+                trailer: t.trailer,
+                total: t.total,
+                sameSimilarCount: sameSimilarCount,
+                bulkCount: bulkCount,
+                normalCount: normalCount,
+                highBulkCount: highBulkCount,
+                bulkBuffer: bulkBuffer,
+                ssBuffer: ssBuffer,
+                normalBufferTotal: normalBufferTotal,
+                matchedScannables: matchedScannables
+            });
+        }
+    });
+
+    // Also check AFT data for VRIDs not found in trend data (0 buffer)
+    if (window._aftMap) {
+        Object.keys(window._aftMap).forEach(function(loadId) {
+            if (foundTrailers[loadId]) return;
+            if (searchTerms.some(function(term) {
+                if (term.length >= 5) return loadId.toUpperCase() === term;
+                return loadId.toUpperCase().includes(term);
+            })) {
+                var aft = window._aftMap[loadId];
+                results.push({
+                    trailer: loadId,
+                    total: 0,
+                    sameSimilarCount: 0,
+                    bulkCount: 0,
+                    normalCount: 0,
+                    highBulkCount: 0,
+                    bulkBuffer: 0,
+                    ssBuffer: 0,
+                    normalBufferTotal: 0,
+                    matchedScannables: [],
+                    aftOnly: true,
+                    aft: aft
+                });
+            }
+        });
+    }
+
+    // Sort by total buffer descending
+    results.sort((a, b) => b.total - a.total);
+
+    // Find max bulk count to mark in green
+    var maxBulkCount = results.length > 0 ? Math.max.apply(null, results.map(r => r.bulkCount)) : 0;
+
+    var html = '';
+    if (results.length === 0) {
+        html += '<p style="color:#999; text-align:center; padding:20px;">No results found</p>';
+    } else {
+        // Summary KPIs for search results
+        var totalBuf = results.reduce((s,r) => s + r.total, 0);
+        var totalBulk = results.reduce((s,r) => s + r.bulkCount, 0);
+        var totalSS = results.reduce((s,r) => s + r.sameSimilarCount, 0);
+        var totalHighBulk = results.reduce((s,r) => s + r.highBulkCount, 0);
+        var totalOppSearch = results.reduce((s,r) => s + r.bulkBuffer, 0);
+        var totalLostSearch = results.reduce((s,r) => s + r.ssBuffer, 0);
+
+        html += '<div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin:20px 0;">';
+        html += '<div style="background:#fff; padding:16px 20px; border-radius:12px; box-shadow:0 1px 6px rgba(214,51,132,0.08); text-align:center; min-width:100px;"><div style="font-size:9px; color:#888; text-transform:uppercase;">VRIDs</div><div style="font-size:22px; font-weight:700;">' + results.length + '</div></div>';
+        html += '<div style="background:#fff; padding:16px 20px; border-radius:12px; box-shadow:0 1px 6px rgba(214,51,132,0.08); text-align:center; min-width:100px;"><div style="font-size:9px; color:#888; text-transform:uppercase;">Total Buffer</div><div style="font-size:22px; font-weight:700;">' + Math.round(totalBuf).toLocaleString() + '</div></div>';
+        html += '<div style="background:#fff; padding:16px 20px; border-radius:12px; box-shadow:0 1px 6px rgba(214,51,132,0.08); text-align:center; min-width:100px; border-left:3px solid #4CAF50;"><div style="font-size:9px; color:#4CAF50; text-transform:uppercase;">Opportunity</div><div style="font-size:22px; font-weight:700; color:#4CAF50;">' + Math.round(totalOppSearch).toLocaleString() + '</div></div>';
+        html += '<div style="background:#fff; padding:16px 20px; border-radius:12px; box-shadow:0 1px 6px rgba(214,51,132,0.08); text-align:center; min-width:100px; border-left:3px solid #880e4f;"><div style="font-size:9px; color:#880e4f; text-transform:uppercase;">Lost Opportunity</div><div style="font-size:22px; font-weight:700; color:#880e4f;">' + Math.round(totalLostSearch).toLocaleString() + '</div></div>';
+        html += '<div style="background:#fff; padding:16px 20px; border-radius:12px; box-shadow:0 1px 6px rgba(214,51,132,0.08); text-align:center; min-width:100px;"><div style="font-size:9px; color:#888; text-transform:uppercase;">High Bulk</div><div style="font-size:22px; font-weight:700;">' + totalHighBulk + '</div></div>';
+        html += '</div>';
+
+        // Charts row
+        html += '<div style="display:flex; gap:16px; flex-wrap:wrap; margin:16px 0;">';
+        html += '<div style="flex:1; min-width:300px; background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 6px rgba(0,0,0,0.06);"><div style="font-size:12px; font-weight:600; margin-bottom:8px;">Buffer Comparison</div><div id="search-chart-bar"></div></div>';
+        html += '<div style="flex:1; min-width:250px; background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 6px rgba(0,0,0,0.06);"><div style="font-size:12px; font-weight:600; margin-bottom:8px;">Composition</div><div id="search-chart-pie"></div></div>';
+        html += '</div>';
+
+        // VRID detail cards
+        html += '<div style="display:flex; gap:12px; flex-wrap:wrap; margin:16px 0;">';
+        results.forEach(function(r) {
+            var aft = window._aftMap ? window._aftMap[r.trailer] : null;
+            var sfcType = aft ? getSFCType(aft.sourceFC) : '-';
+            html += '<div style="background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 6px rgba(0,0,0,0.06); min-width:200px; flex:1; cursor:pointer;" onclick="showVRIDDetail(\'' + r.trailer + '\')">';
+            html += '<div style="font-size:14px; font-weight:700; margin-bottom:6px;">' + r.trailer + '</div>';
+            if (aft) html += '<div style="font-size:11px; color:#888; margin-bottom:8px;">' + aft.sourceFC + ' (' + sfcType + ') | ' + aft.status + ' | ' + aft.reactiveLabel + '</div>';
+            html += '<div style="display:flex; gap:12px; font-size:11px;">';
+            html += '<div><span style="color:#888;">Buffer</span><br><b>' + Math.round(r.total).toLocaleString() + '</b></div>';
+            html += '<div><span style="color:#888;">Bulk</span><br><b>' + r.bulkCount + '</b></div>';
+            html += '<div><span style="color:#888;">S&S</span><br><b>' + r.sameSimilarCount + '</b></div>';
+            html += '</div></div>';
+        });
+        html += '</div>';
+    }
+
+    document.getElementById('vrid-search-results').innerHTML = html;
+
+    // Hide the full VRID list when searching
+    var vridList = document.getElementById('vrid-list');
+    if (vridList) vridList.style.display = 'none';
+
+    // Render charts
+    if (results.length >= 1) {
+        var names = results.map(r => r.trailer);
+        var buffers = results.map(r => Math.round(r.total));
+
+        // Bar chart - clickable bars
+        Plotly.newPlot('search-chart-bar', [
+            { x: names, y: buffers, type: 'bar', marker: { color: '#1a1a1a' } }
+        ], { height: 200, margin: {t:10, b:50, l:40, r:10}, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', xaxis: { tickangle: -30, tickfont: { size: 10 } }, font: { family: 'Segoe UI', size: 10 } });
+
+        // Make bars clickable
+        var barEl = document.getElementById('search-chart-bar');
+        if (barEl) {
+            barEl.on('plotly_click', function(data) {
+                var vridName = data.points[0].x;
+                showVRIDDetail(vridName);
+            });
+        }
+
+        // Pie chart
+        var totalBulkBuf = results.reduce((s,r) => s + r.bulkBuffer, 0);
+        var totalSSBuf = results.reduce((s,r) => s + r.ssBuffer, 0);
+        var totalNormBuf = results.reduce((s,r) => s + r.normalBufferTotal, 0);
+        Plotly.newPlot('search-chart-pie', [{
+            values: [totalSSBuf, totalBulkBuf, totalNormBuf],
+            labels: ['Same & Similar', 'Bulk', 'Normal'],
+            type: 'pie',
+            marker: { colors: ['#1a1a1a', '#666', '#ddd'] },
+            textinfo: 'label+percent',
+            textfont: { size: 10 }
+        }], { height: 200, margin: {t:10, b:10, l:10, r:10}, paper_bgcolor: 'transparent', showlegend: false });
+    }
+
+    var chartDiv = document.getElementById('vrid-chart');
+    if (chartDiv) chartDiv.innerHTML = '';
+}
+
+function clearSearch() {
+    document.getElementById('vrid-search').value = '';
+    document.getElementById('vrid-search-results').innerHTML = '';
+    var chartDiv = document.getElementById('vrid-chart');
+    if (chartDiv) chartDiv.innerHTML = '';
+}
+
+function showOpportunityAnalysis() {
+    if (!window._opportunityData) return;
+    var data = window._opportunityData;
+    var listEl = document.getElementById('vrid-list');
+    listEl.style.display = 'block';
+
+    var html = '<div style="background:#fff; border-radius:12px; padding:24px; margin-bottom:16px; box-shadow:0 1px 6px rgba(214,51,132,0.1);">';
+    html += '<h3 style="margin-bottom:16px; color:#880e4f;">Opportunity vs Lost Opportunity Analysis</h3>';
+
+    // Summary KPIs
+    var totalOpp = data.byVRID.reduce((s,v) => s + v.opportunity, 0);
+    var totalLost = data.byVRID.reduce((s,v) => s + v.lostOpportunity, 0);
+    var oppPct = totalOpp + totalLost > 0 ? ((totalOpp / (totalOpp + totalLost)) * 100).toFixed(1) : 0;
+    var lostPct = totalOpp + totalLost > 0 ? ((totalLost / (totalOpp + totalLost)) * 100).toFixed(1) : 0;
+
+    html += '<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px;">';
+    html += '<div style="background:#fff0f5; padding:12px 18px; border-radius:8px; border-left:3px solid #4CAF50;"><div style="font-size:9px; color:#888; text-transform:uppercase;">Opportunity (Bulk)</div><div style="font-size:22px; font-weight:700; color:#4CAF50;">' + Math.round(totalOpp).toLocaleString() + '</div><div style="font-size:10px; color:#666;">' + oppPct + '% of buffer</div></div>';
+    html += '<div style="background:#fff0f5; padding:12px 18px; border-radius:8px; border-left:3px solid #880e4f;"><div style="font-size:9px; color:#888; text-transform:uppercase;">Lost Opportunity (S&S)</div><div style="font-size:22px; font-weight:700; color:#880e4f;">' + Math.round(totalLost).toLocaleString() + '</div><div style="font-size:10px; color:#666;">' + lostPct + '% of buffer</div></div>';
+    html += '</div>';
+
+    // Charts
+    html += '<div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:20px;">';
+    html += '<div style="flex:1; min-width:300px;" id="opp-fc-chart"></div>';
+    html += '<div style="flex:1; min-width:250px;" id="opp-pie-chart"></div>';
+    html += '</div>';
+
+    // Top Lost Opportunity by Source FC
+    html += '<h4 style="margin:16px 0 8px; color:#880e4f;">Lost Opportunity by Source FC</h4>';
+    var fcEntries = Object.entries(data.byFC).sort((a,b) => b[1].lostOpportunity - a[1].lostOpportunity);
+    html += '<table><tr><th>Source FC</th><th>Type</th><th>Opportunity (Bulk)</th><th>Lost Opportunity (S&S)</th><th>Lost %</th></tr>';
+    fcEntries.forEach(function(fc) {
+        var total = fc[1].opportunity + fc[1].lostOpportunity;
+        var lostPctFC = total > 0 ? ((fc[1].lostOpportunity / total) * 100).toFixed(1) : 0;
+        html += '<tr><td><b>' + fc[0] + '</b></td><td>' + getSFCType(fc[0]) + '</td>';
+        html += '<td style="color:#4CAF50; font-weight:600;">' + Math.round(fc[1].opportunity).toLocaleString() + '</td>';
+        html += '<td style="color:#880e4f; font-weight:600;">' + Math.round(fc[1].lostOpportunity).toLocaleString() + '</td>';
+        html += '<td>' + lostPctFC + '%</td></tr>';
+    });
+    html += '</table>';
+
+    // Top VRIDs with Opportunity
+    html += '<h4 style="margin:16px 0 8px; color:#4CAF50;">Top VRIDs with Opportunity (Bulk Buffer)</h4>';
+    var topOpp = data.byVRID.filter(v => v.opportunity > 0).sort((a,b) => b.opportunity - a.opportunity).slice(0, 10);
+    html += '<table><tr><th>VRID</th><th>Source FC</th><th>Opportunity</th><th>Lost Opportunity</th></tr>';
+    topOpp.forEach(function(v) {
+        html += '<tr><td><b>' + v.trailer + '</b></td><td>' + v.sourceFC + ' (' + getSFCType(v.sourceFC) + ')</td>';
+        html += '<td style="color:#4CAF50; font-weight:600;">' + Math.round(v.opportunity).toLocaleString() + '</td>';
+        html += '<td style="color:#880e4f;">' + Math.round(v.lostOpportunity).toLocaleString() + '</td></tr>';
+    });
+    html += '</table>';
+
+    // Top VRIDs with Lost Opportunity
+    html += '<h4 style="margin:16px 0 8px; color:#880e4f;">Top VRIDs with Lost Opportunity (S&S Buffer)</h4>';
+    var topLost = data.byVRID.filter(v => v.lostOpportunity > 0).sort((a,b) => b.lostOpportunity - a.lostOpportunity).slice(0, 10);
+    html += '<table><tr><th>VRID</th><th>Source FC</th><th>Opportunity</th><th>Lost Opportunity</th></tr>';
+    topLost.forEach(function(v) {
+        html += '<tr><td><b>' + v.trailer + '</b></td><td>' + v.sourceFC + ' (' + getSFCType(v.sourceFC) + ')</td>';
+        html += '<td style="color:#4CAF50;">' + Math.round(v.opportunity).toLocaleString() + '</td>';
+        html += '<td style="color:#880e4f; font-weight:600;">' + Math.round(v.lostOpportunity).toLocaleString() + '</td></tr>';
+    });
+    html += '</table>';
+
+    html += '</div>';
+    listEl.innerHTML = html;
+
+    // Render charts
+    // FC bar chart
+    Plotly.newPlot('opp-fc-chart', [
+        { x: fcEntries.map(f => f[0]), y: fcEntries.map(f => f[1].opportunity), name: 'Opportunity', type: 'bar', marker: { color: '#4CAF50' } },
+        { x: fcEntries.map(f => f[0]), y: fcEntries.map(f => f[1].lostOpportunity), name: 'Lost Opportunity', type: 'bar', marker: { color: '#880e4f' } }
+    ], { barmode: 'group', height: 250, margin: {t:20, b:60, l:40, r:10}, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', xaxis: { tickangle: -30, tickfont: { size: 10 } }, font: { family: 'Segoe UI', size: 10 }, legend: { x: 0, y: 1.1, orientation: 'h' } });
+
+    // Pie chart
+    Plotly.newPlot('opp-pie-chart', [{
+        values: [totalOpp, totalLost],
+        labels: ['Opportunity (Bulk)', 'Lost Opportunity (S&S)'],
+        type: 'pie',
+        marker: { colors: ['#4CAF50', '#880e4f'] },
+        textinfo: 'label+percent',
+        textfont: { size: 11 }
+    }], { height: 250, margin: {t:20, b:20, l:20, r:20}, paper_bgcolor: 'transparent', showlegend: false });
+}
+
+function showVRIDDetail(trailer) {
+    if (!window._trailerTotals) return;
+    var t = window._trailerTotals.find(function(x) { return x.trailer === trailer; });
+    if (!t) return;
+
+    var sameSimilarCount = 0, bulkCount = 0, normalCount = 0, highBulkCount = 0;
+    var ssBuffer = 0, bulkBuffer = 0, normalBuffer = 0;
+
+    Object.entries(t.scannables).forEach(function(sc) {
+        var fcskuCount = Object.keys(sc[1]).length;
+        var scTotal = Object.values(sc[1]).reduce((s,v) => s+v, 0);
+        if (scTotal < 15) { normalCount++; normalBuffer += scTotal; }
+        else if (fcskuCount > 1) { sameSimilarCount++; ssBuffer += scTotal; }
+        else { bulkCount++; bulkBuffer += scTotal; if (scTotal > 250) highBulkCount++; }
+    });
+
+    var aft = window._aftMap ? window._aftMap[trailer] : null;
+    var sfcType = aft ? getSFCType(aft.sourceFC) : '-';
+
+    var html = '<div style="background:#fff; border-radius:12px; padding:24px; margin:15px 0; box-shadow:0 2px 12px rgba(0,0,0,0.06);">';
+    html += '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">';
+    html += '<h3 style="font-size:18px; font-weight:700;">' + trailer + '</h3>';
+    html += '<button class="btn" style="background:#888; padding:6px 12px; font-size:11px; border-radius:6px;" onclick="document.getElementById(\'vrid-detail\').innerHTML=\'\'">Close</button>';
+    html += '</div>';
+
+    // AFT info
+    if (aft) {
+        html += '<div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:16px; font-size:12px; color:#555;">';
+        html += '<span><b>Source FC:</b> ' + aft.sourceFC + ' (' + sfcType + ')</span>';
+        html += '<span><b>Status:</b> ' + aft.status + '</span>';
+        html += '<span><b>Details:</b> ' + aft.details + '</span>';
+        html += '<span><b>Buffer Type:</b> ' + aft.reactiveLabel + '</span>';
+        html += '<span><b>Left/Total:</b> ' + aft.left + '/' + aft.total + '</span>';
+        html += '</div>';
+    }
+
+    // KPI row
+    html += '<div style="display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap;">';
+    html += '<div style="background:#f5f5f5; padding:10px 16px; border-radius:8px; text-align:center; min-width:100px;"><div style="font-size:9px; color:#888; text-transform:uppercase;">Total Buffer</div><div style="font-size:20px; font-weight:700;">' + Math.round(t.total) + '</div></div>';
+    html += '<div style="background:#f5f5f5; padding:10px 16px; border-radius:8px; text-align:center; min-width:100px;"><div style="font-size:9px; color:#888; text-transform:uppercase;">Same & Similar</div><div style="font-size:20px; font-weight:700;">' + sameSimilarCount + '</div></div>';
+    html += '<div style="background:#f5f5f5; padding:10px 16px; border-radius:8px; text-align:center; min-width:100px;"><div style="font-size:9px; color:#888; text-transform:uppercase;">Bulk</div><div style="font-size:20px; font-weight:700;">' + bulkCount + '</div></div>';
+    html += '<div style="background:#f5f5f5; padding:10px 16px; border-radius:8px; text-align:center; min-width:100px;"><div style="font-size:9px; color:#888; text-transform:uppercase;">High Bulk</div><div style="font-size:20px; font-weight:700;">' + highBulkCount + '</div></div>';
+    html += '<div style="background:#f5f5f5; padding:10px 16px; border-radius:8px; text-align:center; min-width:100px;"><div style="font-size:9px; color:#888; text-transform:uppercase;">Normal</div><div style="font-size:20px; font-weight:700;">' + normalCount + '</div></div>';
+    html += '</div>';
+
+    // Charts
+    html += '<div style="display:flex; gap:15px; flex-wrap:wrap;">';
+    html += '<div id="vrid-detail-pie" style="flex:1; min-width:250px;"></div>';
+    html += '<div id="vrid-detail-bar" style="flex:1; min-width:250px;"></div>';
+    html += '</div>';
+    html += '</div>';
+
+    document.getElementById('vrid-detail').innerHTML = html;
+
+    // Render pie chart
+    Plotly.newPlot('vrid-detail-pie', [{
+        values: [ssBuffer, bulkBuffer, normalBuffer],
+        labels: ['Same & Similar', 'Bulk', 'Normal'],
+        type: 'pie',
+        marker: { colors: ['#1a1a1a', '#666', '#ccc'] },
+        textinfo: 'label+percent',
+        textfont: { size: 11 }
+    }], { height: 220, margin: {t:20, b:20, l:20, r:20}, paper_bgcolor: 'transparent', showlegend: false });
+
+    // Render bar chart - top scannables by buffer
+    var topScannables = Object.entries(t.scannables).map(function(sc) {
+        return { id: sc[0], total: Object.values(sc[1]).reduce((s,v) => s+v, 0) };
+    }).sort((a,b) => b.total - a.total).slice(0, 8);
+
+    Plotly.newPlot('vrid-detail-bar', [{
+        x: topScannables.map(s => s.id.substring(0, 12)),
+        y: topScannables.map(s => s.total),
+        type: 'bar',
+        marker: { color: '#1a1a1a' }
+    }], { height: 220, margin: {t:20, b:60, l:40, r:10}, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', xaxis: { tickangle: -30, tickfont: { size: 9 } }, yaxis: { title: 'Buffer' } });
+}
+
+// ============ ELIGIBLE ============
+function processFCLM(rows, filename) {
+    var headers = rows[0].map(h => h.toLowerCase());
+    var stowerIdx = headers.findIndex(h => h.includes('stower_type'));
+    var levelIdx = headers.findIndex(h => h.includes('current level'));
+
+    var qtyCount = 0, nonQtyCount = 0, qtyNames = [], nonQtyNames = [];
+    var nameIdx = headers.findIndex(h => h.includes('employee name'));
+
+    for (var i = 1; i < rows.length; i++) {
+        if (rows[i].length < 2) continue;
+        var type = stowerIdx >= 0 ? rows[i][stowerIdx] : (levelIdx >= 0 ? rows[i][levelIdx] : '');
+        var name = nameIdx >= 0 ? rows[i][nameIdx] : '';
+
+        if (type.toUpperCase().includes('QTY') && !type.toUpperCase().includes('NON') || type.toUpperCase().includes('INTERMEDIATE')) {
+            qtyCount++; qtyNames.push(name);
+        } else if (type.toUpperCase().includes('NON') || type.toUpperCase().includes('BEGINNER')) {
+            nonQtyCount++; nonQtyNames.push(name);
+        }
+    }
+
+    var total = qtyCount + nonQtyCount;
+    var fclmStatusEl = document.getElementById('fclm-status');
+    if (fclmStatusEl) fclmStatusEl.innerHTML = '<span class="ok">✓ ' + filename + ' (' + total + ' stowers)</span>';
+
+    var html = '<div class="kpi-row">';
+    html += kpi('Total Stowers', total, '#555');
+    html += kpi('Qty Stowers', qtyCount, '#d63384');
+    html += kpi('Non-Qty Stowers', nonQtyCount, '#888');
+    html += kpi('Qty %', (total>0?(qtyCount/total*100).toFixed(0):0)+'%', '#d63384');
+    html += '</div>';
+    html += '<div class="chart" id="eligible-pie"></div>';
+    var eligibleEl = document.getElementById('eligible-results');
+    if (eligibleEl) {
+        eligibleEl.innerHTML = html;
+        Plotly.newPlot('eligible-pie',[{values:[qtyCount,nonQtyCount],labels:['Qty Stower (Intermediate)','Non-Qty Stower (Beginner)'],type:'pie',marker:{colors:['#d63384','#ddd']}}],{height:260,margin:{t:30,b:20}});
+    }
+
+    // Store for FPY comparison
+    fclmData = rows;
+    if (atlasData) calculateFPY();
+    if (imaqData) checkEligibility();
+}
+
+// ============ IMAQ ELIGIBILITY ============
+var imaqData = null;
+var shiftData = null;
+
+function openIMAQ() {
+    window.open('https://us-east-1.quicksight.aws.amazon.com/sn/account/amazonbi/dashboards/d1351902-b75c-4216-b176-c9e32a21b2fd/sheets/d1351902-b75c-4216-b176-c9e32a21b2fd_de0fa8cf-2340-454f-a79e-54d5e77f7aa0', '_blank');
+}
+
+function openShiftReport() {
+    var now = new Date();
+    var startDate = now.toISOString().split('T')[0] + 'T18:30:00.000';
+    var endDate = new Date(now.getTime() + 86400000).toISOString().split('T')[0] + 'T05:00:00.000';
+    var url = 'https://fclm-portal.amazon.com/reports/functionRollup?warehouseId=BLR8&spanType=Intraday&startDate=' + startDate + '&endDate=' + endDate + '&reportFormat=HTML&processId=01002976';
+    window.open(url, '_blank');
+}
+
+function loadShift() {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.csv';
+    input.onchange = function() { if(input.files[0]) processCSV(input.files[0], 'shift'); };
+    input.click();
+}
+
+function processShift(rows, filename) {
+    shiftData = rows;
+    var shiftStatusEl = document.getElementById('shift-status');
+
+    var headers = rows[0].map(function(h) { return h.toLowerCase().replace(/[":]/g, '').trim(); });
+    var loginIdx = headers.indexOf('login');
+    if (loginIdx < 0) loginIdx = headers.findIndex(function(h) { return h.includes('login'); });
+    if (loginIdx < 0) loginIdx = 0;
+
+    window._shiftLogins = {};
+    var count = 0;
+    for (var i = 1; i < rows.length; i++) {
+        if (rows[i].length < 1) continue;
+        var login = (rows[i][loginIdx] || '').toLowerCase().trim();
+        if (login && login.length >= 3 && login !== 'total' && login !== '-') {
+            window._shiftLogins[login] = true;
+            count++;
+        }
+    }
+
+    if (shiftStatusEl) shiftStatusEl.innerHTML = '<span class="ok">✓ ' + filename + ' (' + count + ' on shift)</span>';
+
+    if (imaqData && fclmData) checkEligibility();
+}
+
+function processShiftPaste() {
+    var textarea = document.getElementById('shift-paste-area');
+    if (!textarea) return;
+    var text = textarea.value.trim();
+    if (!text) { alert('Paste logins first.'); return; }
+
+    // Save the pasted text globally so it persists after re-render
+    window._shiftPasteText = textarea.value;
+
+    // Split by newlines, commas, spaces, tabs
+    var logins = text.split(/[\s,;\n\r\t]+/).map(function(s) { return s.trim().toLowerCase(); }).filter(function(s) { return s.length >= 3; });
+
+    window._shiftLogins = {};
+    logins.forEach(function(login) { window._shiftLogins[login] = true; });
+
+    var shiftStatusEl = document.getElementById('shift-status');
+    if (shiftStatusEl) shiftStatusEl.innerHTML = '<span class="ok">✓ Pasted (' + logins.length + ' logins on shift)</span>';
+
+    if (imaqData && fclmData) checkEligibility();
+
+    // Restore textarea value after re-render
+    setTimeout(function() {
+        var ta = document.getElementById('shift-paste-area');
+        if (ta && window._shiftPasteText) ta.value = window._shiftPasteText;
+    }, 50);
+}
+
+function loadIMAQ() {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.csv';
+    input.onchange = function() { if(input.files[0]) processCSV(input.files[0], 'imaq'); };
+    input.click();
+}
+
+function processIMAQ(rows, filename) {
+    imaqData = rows;
+    var imaqStatusEl = document.getElementById('imaq-status');
+    if (imaqStatusEl) imaqStatusEl.innerHTML = '<span class="ok">✓ ' + filename + ' (' + (rows.length-1) + ' records)</span>';
+
+    // If FCLM is loaded, cross-reference
+    if (fclmData) checkEligibility();
+}
+
+function checkEligibility() {
+    if (!imaqData || !fclmData) return;
+
+    // Build beginner login list from FCLM
+    var fclmHeaders = fclmData[0].map(function(h) { return h.toLowerCase(); });
+    var fclmLoginIdx = fclmHeaders.findIndex(function(h) { return h.includes('login'); });
+    var fclmStowerIdx = fclmHeaders.findIndex(function(h) { return h.includes('stower_type'); });
+    var fclmLevelIdx = fclmHeaders.findIndex(function(h) { return h.includes('current level'); });
+
+    var beginnerLogins = {};
+    for (var i = 1; i < fclmData.length; i++) {
+        if (fclmData[i].length < 2) continue;
+        var login = fclmLoginIdx >= 0 ? (fclmData[i][fclmLoginIdx] || '').toLowerCase().trim() : '';
+        var type = fclmStowerIdx >= 0 ? fclmData[i][fclmStowerIdx] : (fclmLevelIdx >= 0 ? fclmData[i][fclmLevelIdx] : '');
+        var permLevel = 'Beginner';
+        if (type.toUpperCase().includes('INTERMEDIATE')) permLevel = 'Intermediate';
+        else if (type.toUpperCase().includes('EXPERT')) permLevel = 'Expert';
+        else if (type.toUpperCase().includes('ADMIN')) permLevel = 'Admin';
+        if (type.toUpperCase().includes('NON') || type.toUpperCase().includes('BEGINNER')) {
+            beginnerLogins[login] = permLevel;
+        }
+    }
+
+    // Parse IMAQ headers - support both Stow-Quality format and raw-reports format
+    var imaqHeaders = imaqData[0].map(function(h) { return h.toLowerCase().replace(/[":]/g, '').trim(); });
+    var loginIdx = imaqHeaders.findIndex(function(h) { return h.includes('login id') || h === 'userid' || h === 'login'; });
+    var txnIdx = imaqHeaders.findIndex(function(h) { return h.includes('total transactions') || h === 'opportunities'; });
+    var mgDefIdx = imaqHeaders.findIndex(function(h) { return h.includes('machine gun defects') || h === 'machine gun'; });
+    var sipsDpmoIdx = imaqHeaders.findIndex(function(h) { return h === 'sips stow dpmo' || h === 'sips over and short'; });
+    var titleIdx = imaqHeaders.findIndex(function(h) { return h.includes('business title'); });
+    var dpmoIdx = imaqHeaders.findIndex(function(h) { return h === 'dpmo'; });
+
+    var eligible = [];
+    var notEligible = [];
+    var notInIMAQ = [];
+
+    // Check each beginner against IMAQ
+    var imaqMap = {};
+    for (var i = 1; i < imaqData.length; i++) {
+        if (imaqData[i].length <= loginIdx) continue;
+        var login = (imaqData[i][loginIdx] || '').toLowerCase().trim();
+        if (!login) continue;
+        var txn = parseInt(imaqData[i][txnIdx]) || 0;
+        var mgDef = parseInt(imaqData[i][mgDefIdx]) || 0;
+        var sipsDpmo = parseFloat(imaqData[i][sipsDpmoIdx]) || 0;
+        var title = titleIdx >= 0 ? (imaqData[i][titleIdx] || '').trim() : '';
+        var isRegular = !title.toUpperCase().includes('TEMP') && !title.toUpperCase().includes('OSP');
+
+        imaqMap[login] = { txn: txn, mgDef: mgDef, sipsDpmo: sipsDpmo, isRegular: isRegular, title: title };
+    }
+
+    // Cross-reference
+    Object.keys(beginnerLogins).forEach(function(login) {
+        if (!login) return;
+        var imaq = imaqMap[login];
+        if (!imaq) { notInIMAQ.push(login); return; }
+
+        var reasons = [];
+        var pass = true;
+
+        if (imaq.txn < 2000) { pass = false; reasons.push('Txn: ' + imaq.txn + ' (<2000)'); }
+        if (imaq.mgDef > 0) { pass = false; reasons.push('MG: ' + imaq.mgDef); }
+        if (imaq.sipsDpmo >= 450) { pass = false; reasons.push('SIPS DPMO: ' + Math.round(imaq.sipsDpmo)); }
+
+        var onShift = window._shiftLogins ? (window._shiftLogins[login] ? 'Yes' : 'No') : '-';
+
+        if (pass) {
+            eligible.push({ login: login, txn: imaq.txn, mgDef: imaq.mgDef, sipsDpmo: imaq.sipsDpmo, permLevel: beginnerLogins[login], title: imaq.title, onShift: onShift });
+        } else {
+            notEligible.push({ login: login, txn: imaq.txn, mgDef: imaq.mgDef, sipsDpmo: imaq.sipsDpmo, reasons: reasons, permLevel: beginnerLogins[login], title: imaq.title, onShift: onShift });
+        }
+    });
+
+    // Render results
+    var html = '<h4 style="margin-top:20px;">Qty Permission Eligibility (Beginners)</h4>';
+    html += '<div class="kpi-row">';
+    html += kpi('Total Beginners', Object.keys(beginnerLogins).length, '#555');
+    html += kpi('In IMAQ', eligible.length + notEligible.length, '#1976D2');
+    html += kpi('Eligible', eligible.length, '#4CAF50');
+    html += kpi('Not Eligible', notEligible.length, '#dc3545');
+    var onShiftEligible = eligible.filter(function(e) { return e.onShift === 'Yes'; }).length;
+    if (window._shiftLogins) {
+        html += '<div class="kpi" style="border-color:#FF6F00; cursor:pointer;" onclick="showEligibleOnShift()"><div class="kpi-title">Eligible & On Shift</div><div class="kpi-value" style="color:#FF6F00">' + onShiftEligible + '</div></div>';
+    }
+    html += '</div>';
+
+    // Store eligible on shift list globally for click
+    window._eligibleOnShift = eligible.filter(function(e) { return e.onShift === 'Yes'; });
+
+    // Criteria info
+    html += '<div class="info" style="margin:10px 0;">Criteria: Transactions ≥ 2000 | Machine Gun = 0 | SIPS DPMO < 450 | LC3 and above | Regular</div>';
+
+    // Shift data paste area
+    html += '<div style="margin:10px 0;"><textarea id="shift-paste-area" placeholder="Paste shift logins here (one per line or comma/space separated)" style="width:100%; height:60px; padding:10px; border:2px solid #FF6F00; border-radius:8px; font-size:12px; resize:vertical; font-family:monospace;"></textarea>';
+    html += '<button class="btn" style="background:#FF6F00; margin-top:6px; padding:6px 14px; font-size:11px;" onclick="processShiftPaste()">Match Shift Logins</button></div>';
+
+    // Eligible table
+    if (eligible.length > 0) {
+        html += '<details style="margin:10px 0;"><summary style="padding:10px 14px; background:#e8f5e9; border-radius:8px; cursor:pointer; font-weight:600; color:#4CAF50;">✓ Eligible for Qty Permission (' + eligible.length + ')</summary>';
+        html += '<table><tr><th>Login</th><th>Permission Level</th><th>On Shift</th><th>Transactions</th><th>Machine Gun</th><th>SIPS DPMO</th></tr>';
+        eligible.sort(function(a, b) { return b.txn - a.txn; }).forEach(function(e) {
+            var shiftColor = e.onShift === 'Yes' ? '#4CAF50' : (e.onShift === 'No' ? '#dc3545' : '#888');
+            html += '<tr><td><b>' + e.login + '</b></td><td>' + e.permLevel + '</td><td style="color:' + shiftColor + '; font-weight:600;">' + e.onShift + '</td><td>' + e.txn.toLocaleString() + '</td><td>0</td><td>' + Math.round(e.sipsDpmo).toLocaleString() + '</td></tr>';
+        });
+        html += '</table></details>';
+    }
+
+    // Not eligible table
+    if (notEligible.length > 0) {
+        html += '<details style="margin:10px 0;"><summary style="padding:10px 14px; background:#ffebee; border-radius:8px; cursor:pointer; font-weight:600; color:#dc3545;">✗ Not Eligible (' + notEligible.length + ')</summary>';
+        html += '<table><tr><th>Login</th><th>Permission Level</th><th>On Shift</th><th>Transactions</th><th>Machine Gun</th><th>SIPS DPMO</th></tr>';
+        notEligible.sort(function(a, b) { return b.txn - a.txn; }).forEach(function(e) {
+            var shiftColor = e.onShift === 'Yes' ? '#4CAF50' : (e.onShift === 'No' ? '#dc3545' : '#888');
+            html += '<tr><td><b>' + e.login + '</b></td><td>' + e.permLevel + '</td><td style="color:' + shiftColor + '; font-weight:600;">' + e.onShift + '</td><td>' + e.txn.toLocaleString() + '</td><td>' + e.mgDef + '</td><td>' + Math.round(e.sipsDpmo).toLocaleString() + '</td></tr>';
+        });
+        html += '</table></details>';
+    }
+
+    document.getElementById('imaq-results').innerHTML = html;
+
+    // Restore pasted shift logins if any
+    setTimeout(function() {
+        var ta = document.getElementById('shift-paste-area');
+        if (ta && window._shiftPasteText) ta.value = window._shiftPasteText;
+    }, 10);
+}
+
+function showEligibleOnShift() {
+    if (!window._eligibleOnShift || !window._eligibleOnShift.length) { alert('No eligible stowers on shift.'); return; }
+    var list = window._eligibleOnShift;
+    var html = '<details open style="margin:10px 0;"><summary style="padding:10px 14px; background:#fff3e0; border-radius:8px; cursor:pointer; font-weight:600; color:#FF6F00;">🟠 Eligible & On Shift (' + list.length + ')</summary>';
+    html += '<table><tr><th>Login</th><th>Permission Level</th><th>Transactions</th><th>Machine Gun</th><th>SIPS DPMO</th></tr>';
+    list.sort(function(a, b) { return b.txn - a.txn; }).forEach(function(e) {
+        html += '<tr><td><b>' + e.login + '</b></td><td>' + e.permLevel + '</td><td>' + e.txn.toLocaleString() + '</td><td>0</td><td>' + Math.round(e.sipsDpmo).toLocaleString() + '</td></tr>';
+    });
+    html += '</table></details>';
+    var container = document.getElementById('onshift-list');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'onshift-list';
+        document.getElementById('imaq-results').parentNode.insertBefore(container, document.getElementById('imaq-results'));
+    }
+    container.innerHTML = html;
+    container.scrollIntoView({ behavior: 'smooth' });
+}
+
+// ============ FPY ============
+var atlasData = null;
+var fclmData = null;
+
+function processAtlas(rows, filename) {
+    document.getElementById('atlas-status').innerHTML = '<span class="ok">✓ ' + filename + ' (' + (rows.length-1) + ' rows)</span>';
+    atlasData = rows;
+    if (fclmData) calculateFPY();
+    else {
+        document.getElementById('fpy-results').innerHTML = '<div class="info">Atlas loaded (' + (rows.length-1) + ' stowers). Now load FCLM data to see FPY comparison.</div>';
+    }
+}
+
+function calculateFPY() {
+    if (!atlasData || !fclmData) return;
+
+    // Build login → stower type map from FCLM
+    var fclmHeaders = fclmData[0].map(h => h.toLowerCase());
+    var loginIdx = fclmHeaders.findIndex(h => h.includes('login'));
+    var stowerIdx = fclmHeaders.findIndex(h => h.includes('stower_type'));
+    var levelIdx = fclmHeaders.findIndex(h => h.includes('current level'));
+
+    var loginMap = {};
+    for (var i = 1; i < fclmData.length; i++) {
+        var login = loginIdx >= 0 ? fclmData[i][loginIdx] : '';
+        var type = '';
+        if (stowerIdx >= 0) type = fclmData[i][stowerIdx];
+        else if (levelIdx >= 0) {
+            var lvl = fclmData[i][levelIdx].toUpperCase();
+            type = lvl.includes('INTERMEDIATE') ? 'Qty Stower' : 'Non-Qty Stower';
+        }
+        if (login) loginMap[login.toLowerCase().trim()] = type;
+    }
+
+    // Process Atlas data — get defect type columns
+    var atlasHeaders = atlasData[0];
+    var userIdx = atlasHeaders.findIndex(h => h.toLowerCase().includes('userid'));
+    var oppsIdx = atlasHeaders.findIndex(h => h.toLowerCase().includes('opportunities'));
+    var totalDefIdx = atlasHeaders.findIndex(h => h.toLowerCase().includes('totaldefects'));
+    var dpmoIdx = atlasHeaders.findIndex(h => h.toLowerCase().includes('dpmo'));
+
+    // Defect type columns (between Opportunities and totalDefects)
+    var defectCols = [];
+    for (var i = oppsIdx + 1; i < totalDefIdx; i++) {
+        defectCols.push({ name: atlasHeaders[i], idx: i });
+    }
+
+    // Aggregate by stower type
+    var qty = { opps: 0, count: 0, totalDefects: 0, dpmoSum: 0 };
+    var nonQty = { opps: 0, count: 0, totalDefects: 0, dpmoSum: 0 };
+    defectCols.forEach(function(col) { qty[col.name] = 0; nonQty[col.name] = 0; });
+
+    var unmatchedCount = 0;
+
+    for (var i = 1; i < atlasData.length; i++) {
+        if (atlasData[i].length <= userIdx) continue;
+        var userId = (atlasData[i][userIdx] || '').toLowerCase().trim();
+        var opps = parseInt(atlasData[i][oppsIdx]) || 0;
+        var totalDef = parseInt(atlasData[i][totalDefIdx]) || 0;
+        var dpmo = parseInt(atlasData[i][dpmoIdx]) || 0;
+
+        if (opps === 0) continue;
+
+        var stowerType = loginMap[userId];
+        var target = null;
+        if (stowerType === 'Qty Stower') target = qty;
+        else if (stowerType === 'Non-Qty Stower') target = nonQty;
+        else { unmatchedCount++; continue; }
+
+        target.opps += opps;
+        target.count++;
+        target.totalDefects += totalDef;
+        target.dpmoSum += dpmo;
+        defectCols.forEach(function(col) {
+            target[col.name] += (parseInt(atlasData[i][col.idx]) || 0);
+        });
+    }
+
+    var qtyFPY = qty.opps > 0 ? ((qty.opps - qty.totalDefects) / qty.opps * 100).toFixed(2) : 0;
+    var nonQtyFPY = nonQty.opps > 0 ? ((nonQty.opps - nonQty.totalDefects) / nonQty.opps * 100).toFixed(2) : 0;
+    var qtyDPMO = qty.count > 0 ? Math.round(qty.dpmoSum / qty.count) : 0;
+    var nonQtyDPMO = nonQty.count > 0 ? Math.round(nonQty.dpmoSum / nonQty.count) : 0;
+
+    var qtyColor = qtyFPY >= 95 ? '#d63384' : qtyFPY >= 90 ? '#e91e8c' : '#880e4f';
+    var nonQtyColor = nonQtyFPY >= 95 ? '#d63384' : nonQtyFPY >= 90 ? '#e91e8c' : '#880e4f';
+
+    // Build HTML - first show eligible stower summary
+    // Count qty vs non-qty from FCLM
+    var fclmQtyCount = 0, fclmNonQtyCount = 0;
+    for (var i = 1; i < fclmData.length; i++) {
+        if (fclmData[i].length < 2) continue;
+        var fType = stowerIdx >= 0 ? fclmData[i][stowerIdx] : (levelIdx >= 0 ? fclmData[i][levelIdx] : '');
+        if (fType.toUpperCase().includes('QTY') && !fType.toUpperCase().includes('NON') || fType.toUpperCase().includes('INTERMEDIATE')) {
+            fclmQtyCount++;
+        } else if (fType.toUpperCase().includes('NON') || fType.toUpperCase().includes('BEGINNER')) {
+            fclmNonQtyCount++;
+        }
+    }
+    var fclmTotal = fclmQtyCount + fclmNonQtyCount;
+
+    var html = '<h4>Eligible Stowers Summary</h4>';
+    html += '<div class="kpi-row">';
+    html += kpi('Total Stowers', fclmTotal, '#555');
+    html += kpi('Qty Stowers', fclmQtyCount, '#d63384');
+    html += kpi('Non-Qty Stowers', fclmNonQtyCount, '#888');
+    html += kpi('Qty %', (fclmTotal>0?(fclmQtyCount/fclmTotal*100).toFixed(0):0)+'%', '#d63384');
+    html += '</div>';
+    html += '<div class="chart" id="fpy-eligible-pie"></div>';
+
+    html += '<h4 style="margin-top:20px;">FPY Comparison: Qty Stowers vs Non-Qty Stowers</h4>';
+    html += '<div class="kpi-row">';
+    html += kpi('Qty FPY', qtyFPY + '%', qtyColor);
+    html += kpi('Non-Qty FPY', nonQtyFPY + '%', nonQtyColor);
+    html += kpi('Qty Count', qty.count, '#4CAF50');
+    html += kpi('Non-Qty Count', nonQty.count, '#FF6F00');
+    html += '</div>';
+
+    // Defect comparison table
+    html += '<h4 style="margin-top:15px;">Defect Type Breakdown</h4>';
+    html += '<table><tr><th>Defect Type</th><th>Qty Stowers</th><th>Qty %</th><th>Non-Qty Stowers</th><th>Non-Qty %</th></tr>';
+
+    defectCols.forEach(function(col) {
+        var qVal = qty[col.name];
+        var nVal = nonQty[col.name];
+        var qPct = qty.totalDefects > 0 ? (qVal / qty.totalDefects * 100).toFixed(1) : 0;
+        var nPct = nonQty.totalDefects > 0 ? (nVal / nonQty.totalDefects * 100).toFixed(1) : 0;
+        html += '<tr><td><b>' + col.name + '</b></td>';
+        html += '<td>' + qVal.toLocaleString() + '</td>';
+        html += '<td>' + qPct + '%</td>';
+        html += '<td>' + nVal.toLocaleString() + '</td>';
+        html += '<td>' + nPct + '%</td></tr>';
+    });
+
+    html += '<tr style="font-weight:bold; background:#f0f0f0;"><td>Total Defects</td>';
+    html += '<td>' + qty.totalDefects.toLocaleString() + '</td><td>100%</td>';
+    html += '<td>' + nonQty.totalDefects.toLocaleString() + '</td><td>100%</td></tr>';
+
+    html += '<tr style="font-weight:bold; background:#f0f0f0;"><td>Avg DPMO</td>';
+    html += '<td>' + qtyDPMO.toLocaleString() + '</td><td></td>';
+    html += '<td>' + nonQtyDPMO.toLocaleString() + '</td><td></td></tr>';
+
+    html += '<tr style="font-weight:bold; background:#f0f0f0;"><td>Opportunities</td>';
+    html += '<td>' + qty.opps.toLocaleString() + '</td><td></td>';
+    html += '<td>' + nonQty.opps.toLocaleString() + '</td><td></td></tr>';
+    html += '</table>';
+
+    html += '<div class="charts" style="margin-top:15px;"><div class="chart" id="fpy-bar"></div><div class="chart" id="fpy-defects"></div></div>';
+
+    document.getElementById('fpy-results').innerHTML = html;
+
+    // Eligible stowers pie chart
+    Plotly.newPlot('fpy-eligible-pie',[{values:[fclmQtyCount,fclmNonQtyCount],labels:['Qty Stower (Intermediate)','Non-Qty Stower (Beginner)'],type:'pie',marker:{colors:['#d63384','#ddd']}}],{height:220,margin:{t:20,b:20}});
+
+    // FPY bar chart
+    Plotly.newPlot('fpy-bar', [{
+        x: ['Qty Stower', 'Non-Qty Stower'],
+        y: [parseFloat(qtyFPY), parseFloat(nonQtyFPY)],
+        type: 'bar',
+        marker: { color: ['#d63384', '#aaa'] },
+        text: [qtyFPY + '%', nonQtyFPY + '%'],
+        textposition: 'outside'
+    }], {
+        title: 'FPY %', yaxis: { range: [Math.min(nonQtyFPY, qtyFPY) - 3, 100] },
+        height: 300, margin: {t:40, b:40},
+        shapes: [{ type:'line', x0:-0.5, x1:1.5, y0:98, y1:98, line:{color:'#880e4f',dash:'dash',width:2} }]
+    });
+
+    // Defect type comparison chart
+    var defectNames = defectCols.map(c => c.name);
+    var qtyAvgs = defectCols.map(c => qty.count > 0 ? (qty[c.name] / qty.count).toFixed(1) : 0);
+    var nonQtyAvgs = defectCols.map(c => nonQty.count > 0 ? (nonQty[c.name] / nonQty.count).toFixed(1) : 0);
+
+    Plotly.newPlot('fpy-defects', [
+        { x: defectNames, y: qtyAvgs, name: 'Qty Stower', type: 'bar', marker: { color: '#d63384' } },
+        { x: defectNames, y: nonQtyAvgs, name: 'Non-Qty Stower', type: 'bar', marker: { color: '#ccc' } }
+    ], {
+        title: 'Avg Defects per Person by Type',
+        barmode: 'group', height: 300, margin: {t:40, b:80},
+        xaxis: { tickangle: -30 }
+    });
+}
+
+// ============ SORT HELPERS ============
+function sortSectionItems(containerId, sortBy) {
+    var container = document.getElementById(containerId);
+    if (!container) return;
+    var items = Array.from(container.querySelectorAll('.sortable-item'));
+    if (!items.length) return;
+    items.sort(function(a, b) {
+        var valA = parseFloat(a.getAttribute('data-' + sortBy)) || 0;
+        var valB = parseFloat(b.getAttribute('data-' + sortBy)) || 0;
+        return valB - valA;
+    });
+    // Toggle direction if already sorted same way
+    var currentSort = container.getAttribute('data-sort');
+    if (currentSort === sortBy) {
+        items.reverse();
+        container.setAttribute('data-sort', sortBy + '-asc');
+    } else {
+        container.setAttribute('data-sort', sortBy);
+    }
+    items.forEach(function(item) { container.appendChild(item); });
+}
+
+// ============ HELPERS ============
+function toggleSection(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+function showSection(showId, hideIds, detailsId) {
+    var showEl = document.getElementById(showId);
+    var detailsEl = document.getElementById(detailsId);
+    if (detailsEl && !detailsEl.open) detailsEl.open = true;
+    // Hide others
+    if (Array.isArray(hideIds)) {
+        hideIds.forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) el.style.display = 'none';
+        });
+    } else {
+        var hideEl = document.getElementById(hideIds);
+        if (hideEl) hideEl.style.display = 'none';
+    }
+    if (showEl) showEl.style.display = showEl.style.display === 'none' ? 'block' : 'none';
+}
+
+function kpi(title, value, color) {
+    return '<div class="kpi" style="border-color:'+color+'"><div class="kpi-title">'+title+'</div><div class="kpi-value" style="color:'+color+'">'+value+'</div></div>';
+}
+
+function toggleRow(cls) {
+    var rows = document.querySelectorAll('tr.' + cls);
+    if (!rows.length) return;
+    var show = rows[0].style.display === 'none';
+    rows.forEach(function(r) { r.style.display = show ? 'table-row' : 'none'; });
+    // Toggle arrow
+    var parentRow = rows[0].previousElementSibling;
+    while (parentRow && !parentRow.getAttribute('onclick')) { parentRow = parentRow.previousElementSibling; }
+    if (parentRow) {
+        var td = parentRow.querySelector('td');
+        if (td) td.innerHTML = td.innerHTML.replace(show ? '▶' : '▼', show ? '▼' : '▶');
+    }
+}
+</script>
+</body>
+</html>
